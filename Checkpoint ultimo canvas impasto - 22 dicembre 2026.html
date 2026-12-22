@@ -1,0 +1,2584 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Impasto — Material Lab</title>
+    <meta name="description" content="Simulatore tattile viscoelastico 2D per il portfolio di Impasto: modella, stira, stendi e incidi la materia.">
+
+    <!-- =====================================================================
+         ADOBE FONTS (TYPEKIT) — New Kansas & Urbane Rounded
+         Sostituisci YOUR_KIT_ID con l'ID del tuo Web Project Adobe Fonts
+         per caricare i font ufficiali New Kansas e Urbane Rounded.
+         ===================================================================== -->
+    <!-- <link rel="stylesheet" href="https://use.typekit.net/YOUR_KIT_ID.css"> -->
+
+    <!-- Google Fonts Fallbacks: Fraunces (soft serif per New Kansas) & Nunito (rounded sans per Urbane Rounded) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,SOFT,wght@9..144,100,400..700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        display: ['var(--font-primary)'],
+                        ui: ['var(--font-cta)'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        :root {
+            --font-primary: 'New Kansas', 'new-kansas', 'Fraunces', Georgia, serif;
+            --font-cta: 'Urbane Rounded', 'urbane-rounded', 'Nunito', sans-serif;
+            --bg-cream: #fef7e9;
+            --ui-bg: rgba(254, 247, 233, 0.86);
+            --ui-border: rgba(128, 92, 58, 0.16);
+            --ui-text: #2B221B;
+            --ui-muted: #7C6B5B;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+            background-color: var(--bg-cream);
+            color: var(--ui-text);
+            font-family: var(--font-primary);
+            font-variation-settings: "SOFT" 100;
+        }
+
+        .font-display {
+            font-family: var(--font-primary);
+            font-variation-settings: "SOFT" 100;
+        }
+
+        .font-ui {
+            font-family: var(--font-cta);
+            font-variation-settings: normal;
+            letter-spacing: 0.01em;
+        }
+
+        .glass-panel {
+            background: var(--ui-bg);
+            border: 1px solid var(--ui-border);
+            color: var(--ui-text);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            box-shadow: 0 12px 32px -12px rgba(105, 72, 38, 0.14);
+        }
+
+        .ui-muted {
+            color: var(--ui-muted);
+        }
+
+        /* Pulsanti Dock */
+        .tool-btn {
+            transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+            color: var(--ui-text);
+        }
+        .tool-btn:hover:not(:disabled) {
+            background: rgba(138, 102, 66, 0.10);
+        }
+        .tool-btn.active {
+            background: var(--ui-text);
+            color: #fef7e9;
+            box-shadow: 0 4px 12px rgba(43, 34, 27, 0.18);
+        }
+        .tool-btn:disabled {
+            opacity: 0.38;
+            cursor: not-allowed;
+        }
+
+        /* Pulsanti selettori (Tipo di tocco & Larghezza incisione) */
+        .depth-btn {
+            transition: all 0.18s ease;
+            color: var(--ui-muted);
+            background: rgba(138, 102, 66, 0.08);
+        }
+        .depth-btn:hover {
+            color: var(--ui-text);
+            background: rgba(138, 102, 66, 0.15);
+        }
+        .depth-btn.active {
+            background: var(--ui-text);
+            color: #fef7e9;
+        }
+
+        /* Transizione morbida al cambio di menu contestuale */
+        @keyframes contextFade {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .context-section {
+            animation: contextFade 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* Slider Idratazione (50% - 95%) */
+        input[type="range"].hydration-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 999px;
+            background: rgba(138, 102, 66, 0.22);
+            outline: none;
+        }
+        input[type="range"].hydration-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--ui-text);
+            cursor: pointer;
+            border: 2px solid #fef7e9;
+            box-shadow: 0 2px 6px rgba(43, 34, 27, 0.22);
+            transition: transform 0.15s ease;
+        }
+        input[type="range"].hydration-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.14);
+        }
+        input[type="range"].hydration-slider::-moz-range-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--ui-text);
+            cursor: pointer;
+            border: 2px solid #fef7e9;
+            box-shadow: 0 2px 6px rgba(43, 34, 27, 0.22);
+        }
+
+        /* Canvas full viewport */
+        #dough-canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            cursor: grab;
+        }
+        #dough-canvas.cursor-grabbing {
+            cursor: grabbing;
+        }
+        #dough-canvas.cursor-score {
+            cursor: crosshair;
+        }
+
+        /* Rotazione fluida dell'icona Reset in linea con lo Smart Animate */
+        @keyframes resetIconSpin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(-360deg); }
+        }
+        .reset-spinning svg {
+            animation: resetIconSpin 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        /* =====================================================================
+           RESPONSIVENESS COMANDI — TABLET (<= 1024px) & DISPOSITIVI TOUCH
+           ===================================================================== */
+        @media (max-width: 1024px), (pointer: coarse) {
+            #app-header {
+                top: calc(16px + env(safe-area-inset-top, 0px));
+                left: calc(16px + env(safe-area-inset-left, 0px));
+            }
+
+            #top-controls {
+                top: calc(16px + env(safe-area-inset-top, 0px));
+                right: calc(16px + env(safe-area-inset-right, 0px));
+            }
+
+            #panel-toggle-btn {
+                min-height: 44px;
+                padding-left: 16px;
+                padding-right: 16px;
+            }
+
+            #controls-panel .depth-btn {
+                min-height: 40px;
+                font-size: 12px;
+            }
+
+            #bottom-dock {
+                bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+            }
+
+            #bottom-dock .tool-btn {
+                min-height: 44px;
+            }
+
+            /* Thumb dello slider più comodo per le dita */
+            input[type="range"].hydration-slider {
+                height: 8px;
+            }
+            input[type="range"].hydration-slider::-webkit-slider-thumb {
+                width: 24px;
+                height: 24px;
+            }
+            input[type="range"].hydration-slider::-moz-range-thumb {
+                width: 24px;
+                height: 24px;
+            }
+        }
+
+        /* Tablet portrait & schermi medi: evita qualsiasi scroll nel dock mantenendo tutte le voci */
+        @media (max-width: 1024px) and (min-width: 768px) {
+            #controls-panel {
+                width: 292px;
+            }
+
+            #bottom-dock {
+                max-width: calc(100vw - 32px);
+            }
+
+            #bottom-dock .tool-btn {
+                padding-left: 14px;
+                padding-right: 14px;
+            }
+
+            #bottom-dock .undo-extra-word {
+                display: none;
+            }
+        }
+
+        /* =====================================================================
+           RESPONSIVENESS COMANDI — TELEFONO (<= 767px)
+           ===================================================================== */
+        @media (max-width: 767px) {
+            #app-header {
+                top: calc(12px + env(safe-area-inset-top, 0px));
+                left: calc(12px + env(safe-area-inset-left, 0px));
+            }
+
+            #app-header > div {
+                padding: 7px 12px 7px 8px;
+                gap: 8px;
+            }
+
+            #mobile-hint {
+                top: calc(64px + env(safe-area-inset-top, 0px));
+                left: calc(12px + env(safe-area-inset-left, 0px));
+            }
+
+            #top-controls {
+                top: calc(12px + env(safe-area-inset-top, 0px));
+                right: calc(12px + env(safe-area-inset-right, 0px));
+            }
+
+            #panel-toggle-btn {
+                min-height: 44px;
+                padding: 8px 13px;
+            }
+
+            /* Su telefono il pannello diventa un bottom sheet flottante sopra il dock */
+            #controls-panel {
+                position: fixed;
+                left: 50%;
+                right: auto;
+                top: auto;
+                bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+                width: min(calc(100vw - 24px), 352px);
+                padding: 16px 18px;
+                border-radius: 24px;
+                transform: translateX(-50%);
+                transform-origin: bottom center;
+                box-shadow: 0 18px 40px -14px rgba(105, 72, 38, 0.24);
+            }
+
+            #controls-panel .depth-btn {
+                min-height: 42px;
+                font-size: 12px;
+            }
+
+            /* Dock compatto centrato senza overflow orizzontale */
+            #bottom-dock {
+                bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+                max-width: calc(100vw - 20px);
+            }
+
+            #bottom-dock > div {
+                padding: 6px;
+                gap: 4px;
+                overflow-x: visible;
+            }
+
+            #bottom-dock .tool-btn {
+                min-height: 44px;
+                min-width: 44px;
+                padding: 8px 10px;
+                justify-content: center;
+            }
+
+            #bottom-dock #tool-model,
+            #bottom-dock #tool-score {
+                padding-left: 13px;
+                padding-right: 13px;
+            }
+
+            /* Nasconde le etichette delle azioni secondarie (restano icone + aria-label/title) */
+            #bottom-dock .dock-label-secondary {
+                display: none;
+            }
+
+            #toast {
+                top: calc(66px + env(safe-area-inset-top, 0px));
+                max-width: calc(100vw - 32px);
+                text-align: center;
+            }
+        }
+
+        /* Telefoni molto stretti (<= 380px): evita sovrapposizioni tra header e toggle */
+        @media (max-width: 380px) {
+            #panel-toggle-label {
+                display: none;
+            }
+
+            #panel-toggle-btn {
+                min-width: 44px;
+                padding-left: 10px;
+                padding-right: 10px;
+                justify-content: center;
+            }
+
+            #bottom-dock #tool-model,
+            #bottom-dock #tool-score {
+                padding-left: 11px;
+                padding-right: 11px;
+                font-size: 11px;
+            }
+        }
+
+        /* Telefono in landscape (altezza ridotta): nasconde l'hint per lasciare spazio all'impasto */
+        @media (max-height: 500px) {
+            #mobile-hint {
+                display: none;
+            }
+
+            #controls-panel {
+                bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+                padding: 12px 14px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- CANVAS PRINCIPALE -->
+    <canvas id="dough-canvas" aria-label="Laboratorio interattivo Impasto"></canvas>
+
+    <!-- HEADER MINIMALE TOP-LEFT -->
+    <header id="app-header" class="fixed top-4 left-4 sm:top-6 sm:left-6 z-30 pointer-events-none">
+        <div class="glass-panel pointer-events-auto inline-flex items-center gap-3 px-4 py-2.5 rounded-full">
+            <span class="w-8 h-8 rounded-full bg-[#2B221B] text-[#fef7e9] flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="8"></circle>
+                    <path d="M12 7v10"></path>
+                </svg>
+            </span>
+            <div class="leading-tight pr-1">
+                <h1 class="font-display font-bold text-sm sm:text-base tracking-tight">Impasto</h1>
+                <p class="font-display text-[11px] ui-muted hidden sm:block">Tira, stendi, incidi o scorri</p>
+            </div>
+        </div>
+    </header>
+
+    <!-- HINT PILL DISCRETO SU MOBILE -->
+    <div id="mobile-hint" class="fixed top-[72px] left-4 z-20 sm:hidden pointer-events-none">
+        <span class="glass-panel inline-block px-3 py-1 rounded-full font-display text-[11px] ui-muted">
+            Trascina per modellare · Incidi per decorare
+        </span>
+    </div>
+
+    <!-- CONTROLLI CONTESTUALI TOP-RIGHT (Modella: Tocco & Idratazione | Incidi: Taglio lama) -->
+    <div id="top-controls" class="fixed top-4 right-4 sm:top-6 sm:right-6 z-30 flex flex-col items-end gap-2">
+        <button id="panel-toggle-btn" type="button" class="glass-panel font-ui text-xs font-bold px-4 py-2.5 rounded-full inline-flex items-center gap-2 hover:scale-[1.02] active:scale-[0.98]" aria-expanded="true" aria-controls="controls-panel" aria-label="Apri o chiudi opzioni strumento">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="4" y1="21" x2="4" y2="14"></line>
+                <line x1="4" y1="10" x2="4" y2="3"></line>
+                <line x1="12" y1="21" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12" y2="3"></line>
+                <line x1="20" y1="21" x2="20" y2="16"></line>
+                <line x1="20" y1="12" x2="20" y2="3"></line>
+                <line x1="1" y1="14" x2="7" y2="14"></line>
+                <line x1="9" y1="8" x2="15" y2="8"></line>
+                <line x1="17" y1="16" x2="23" y2="16"></line>
+            </svg>
+            <span id="panel-toggle-label">Opzioni tocco</span>
+        </button>
+
+        <aside id="controls-panel" class="glass-panel w-[264px] sm:w-[278px] rounded-3xl p-4 sm:p-5 origin-top-right">
+            <!-- Contesto MODELLA: Tipo di tocco + Idratazione -->
+            <div id="context-model" class="context-section space-y-5">
+                <!-- Tipo di tocco -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="font-display text-xs font-semibold tracking-tight">Tipo di tocco</span>
+                        <span id="touch-type-label" class="font-ui text-[11px] font-semibold ui-muted">Tira</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button type="button" class="touch-btn depth-btn active font-ui text-[11px] font-bold py-1.5 rounded-xl" data-touch="tira">Tira</button>
+                        <button type="button" class="touch-btn depth-btn font-ui text-[11px] font-bold py-1.5 rounded-xl" data-touch="stendi">Stendi</button>
+                        <button type="button" class="touch-btn depth-btn font-ui text-[11px] font-bold py-1.5 rounded-xl" data-touch="spingi">Spingi</button>
+                    </div>
+                </div>
+
+                <!-- Slider Idratazione: strettamente 50% - 95% -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <label for="hydration-slider" class="font-display text-xs font-semibold tracking-tight">Idratazione</label>
+                        <span id="hydration-value" class="font-ui text-[11px] font-bold ui-muted">68% · Equilibrato</span>
+                    </div>
+                    <input id="hydration-slider" type="range" min="50" max="95" value="68" step="1" class="hydration-slider">
+                    <div class="flex justify-between font-ui text-[10px] ui-muted mt-1.5">
+                        <span>50% Tenace</span>
+                        <span>95% Max</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Contesto INCIDI: solo opzioni Taglio lama -->
+            <div id="context-score" class="context-section hidden space-y-3">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="font-display text-xs font-semibold tracking-tight">Taglio lama</span>
+                        <span id="incision-depth-label" class="font-ui text-[11px] font-semibold ui-muted">Media</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button type="button" class="depth-btn font-ui text-[11px] font-bold py-1.5 rounded-xl" data-depth="sottile">Sottile</button>
+                        <button type="button" class="depth-btn active font-ui text-[11px] font-bold py-1.5 rounded-xl" data-depth="media">Media</button>
+                        <button type="button" class="depth-btn font-ui text-[11px] font-bold py-1.5 rounded-xl" data-depth="larga">Larga</button>
+                    </div>
+                </div>
+                <p class="font-display text-[11px] ui-muted leading-relaxed">
+                    Trascina sull'impasto per incidere decorazioni che seguono la forma.
+                </p>
+            </div>
+        </aside>
+    </div>
+
+    <!-- DOCK STRUMENTI FLOATING IN BASSO -->
+    <nav id="bottom-dock" class="fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-30 max-w-[95vw]" aria-label="Strumenti Impasto">
+        <div class="glass-panel px-2 py-1.5 sm:px-2.5 sm:py-2 rounded-full flex items-center gap-1 sm:gap-1.5 overflow-x-auto">
+            <button type="button" id="tool-model" class="tool-btn active font-ui text-xs font-bold px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full inline-flex items-center gap-1.5 whitespace-nowrap" aria-label="Modella impasto">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 11V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v0"></path>
+                    <path d="M14 10V4a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v2"></path>
+                    <path d="M10 10.5V6a2 2 0 0 0-2-2v0a2 2 0 0 0-2 2v8"></path>
+                    <path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"></path>
+                </svg>
+                <span>Modella</span>
+            </button>
+
+            <button type="button" id="tool-score" class="tool-btn font-ui text-xs font-bold px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full inline-flex items-center gap-1.5 whitespace-nowrap" aria-label="Incidi impasto">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 19l7-7 3 3-7 7-3-3z"></path>
+                    <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
+                    <path d="M2 2l7.586 7.586"></path>
+                </svg>
+                <span>Incidi</span>
+            </button>
+
+            <div class="w-px h-5 mx-0.5 shrink-0" style="background: var(--ui-border);"></div>
+
+            <button type="button" id="action-undo" disabled class="tool-btn font-ui text-xs font-bold px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full inline-flex items-center gap-1.5 whitespace-nowrap" title="Annulla ultima incisione" aria-label="Annulla ultima incisione">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9 14 4 9l5-5"></path>
+                    <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5v0a5.5 5.5 0 0 1-5.5 5.5H11"></path>
+                </svg>
+                <span class="dock-label-secondary">Annulla<span class="undo-extra-word"> incisione</span></span>
+            </button>
+
+            <button type="button" id="action-reset" class="tool-btn font-ui text-xs font-bold px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full inline-flex items-center gap-1.5 whitespace-nowrap" title="Impasto nuovo e liscio" aria-label="Reset impasto">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                    <path d="M3 3v5h5"></path>
+                </svg>
+                <span class="dock-label-secondary">Reset</span>
+            </button>
+
+            <button type="button" id="action-export" class="tool-btn font-ui text-xs font-bold px-3.5 sm:px-4 py-2 sm:py-2.5 rounded-full inline-flex items-center gap-1.5 whitespace-nowrap" title="Esporta immagine PNG" aria-label="Salva immagine PNG">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="7 10 12 15 17 10"></polyline>
+                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span class="dock-label-secondary">Salva PNG</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- TOAST FEEDBACK -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-40 px-4 py-2 rounded-full bg-[#2B221B] text-[#fef7e9] font-ui text-xs font-bold shadow-lg opacity-0 pointer-events-none transition-all duration-300 -translate-y-2">
+        Notifica
+    </div>
+
+    <script>
+        (() => {
+            'use strict';
+
+            // =========================================================================
+            // 1. CONFIGURAZIONE & STATO GLOBALE
+            // =========================================================================
+            const BG_CREAM = '#fef7e9';
+            const canvas = document.getElementById('dough-canvas');
+            const ctx = canvas.getContext('2d');
+
+            // Buffer offscreen compatti (dimensionati solo sul bounding box dell'impasto):
+            // 1) shadowBlurBuffer a metà risoluzione per un Gaussian blur leggerissimo su GPU/Safari
+            // 2) shadowBuffer a 1x CSS px per mantenere nitida la grana aerografata e metterla in cache
+            const SHADOW_BLUR_SCALE = 0.5;
+            const shadowBlurBuffer = document.createElement('canvas');
+            const shadowBlurCtx = shadowBlurBuffer.getContext('2d');
+            const shadowBuffer = document.createElement('canvas');
+            const shadowCtx = shadowBuffer.getContext('2d');
+
+            const INCISION_WIDTHS = {
+                sottile: 7.5,
+                media: 12.5,
+                larga: 19.0
+            };
+
+            const state = {
+                width: window.innerWidth,
+                height: window.innerHeight,
+                dpr: Math.min(window.devicePixelRatio || 1, 2),
+                tool: 'model',          // 'model' | 'score'
+                touchType: 'tira',      // 'tira' | 'stendi' | 'spingi'
+                incisionDepth: 'media', // 'sottile' | 'media' | 'larga'
+                hydrationPct: 68,       // Strettamente tra 50 e 95
+                baseColor: '#F6E5CB',
+                pointer: {
+                    down: false,
+                    x: 0,
+                    y: 0,
+                    px: 0,
+                    py: 0
+                }
+            };
+
+            let dough = null;
+            let activeStroke = [];
+
+            // Stato ciclo di rendering (auto-sleep, pausa fuori viewport e redraw on-demand)
+            let rafId = null;
+            let staticRedrawId = null;
+            let isLoopRunning = false;
+            let isCanvasVisible = true;
+            let idleFrames = 0;
+
+            // Texture procedurali ad alta risoluzione (stippled airbrush grain)
+            let doughGrainPattern = null;
+            let shadowGrainPattern = null;
+            let cachedPaletteKey = null;
+            let cachedPalette = null;
+
+            // =========================================================================
+            // 2. UTILITÀ MATEMATICHE E COLORI
+            // =========================================================================
+            function clamp(v, min, max) {
+                return Math.max(min, Math.min(max, v));
+            }
+
+            function lerp(a, b, t) {
+                return a + (b - a) * t;
+            }
+
+            function dist(x1, y1, x2, y2) {
+                return Math.hypot(x2 - x1, y2 - y1);
+            }
+
+            function normalizeAngle(a) {
+                while (a > Math.PI) a -= Math.PI * 2;
+                while (a < -Math.PI) a += Math.PI * 2;
+                return a;
+            }
+
+            function hexToRgb(hex) {
+                const clean = hex.replace('#', '');
+                const full = clean.length === 3
+                    ? clean.split('').map(c => c + c).join('')
+                    : clean;
+                const num = parseInt(full, 16);
+                return {
+                    r: (num >> 16) & 255,
+                    g: (num >> 8) & 255,
+                    b: num & 255
+                };
+            }
+
+            function mixRgb(c1, c2, t) {
+                return {
+                    r: Math.round(lerp(c1.r, c2.r, t)),
+                    g: Math.round(lerp(c1.g, c2.g, t)),
+                    b: Math.round(lerp(c1.b, c2.b, t))
+                };
+            }
+
+            function rgbStr(c, alpha = 1) {
+                return alpha < 1
+                    ? `rgba(${c.r}, ${c.g}, ${c.b}, ${alpha})`
+                    : `rgb(${c.r}, ${c.g}, ${c.b})`;
+            }
+
+            // Palette volumetrica calda calibrata sul riferimento visivo
+            function computePalette(baseHex) {
+                if (cachedPaletteKey === baseHex && cachedPalette) {
+                    return cachedPalette;
+                }
+
+                const isDefault = baseHex.toUpperCase() === '#F6E5CB';
+                let result;
+                if (isDefault) {
+                    result = {
+                        highlight: '#FFF8EC',
+                        midLight: '#F6E5CB',
+                        midDark: '#EBD1AE',
+                        innerShadow: '#D6AE80',
+                        dropShadow: '#bf8135',
+                        incisionDeep: '#BA8854',
+                        incisionMid: '#CFA170',
+                        incisionFloor: '#E3C096'
+                    };
+                } else {
+                    const base = hexToRgb(baseHex);
+                    const warmWhite = { r: 255, g: 249, b: 238 };
+                    const warmUmber = { r: 70, g: 44, b: 22 };
+
+                    result = {
+                        highlight: rgbStr(mixRgb(base, warmWhite, 0.58)),
+                        midLight: rgbStr(mixRgb(base, warmWhite, 0.14)),
+                        midDark: rgbStr(mixRgb(base, warmUmber, 0.14)),
+                        innerShadow: rgbStr(mixRgb(base, warmUmber, 0.34)),
+                        dropShadow: '#bf8135',
+                        incisionDeep: rgbStr(mixRgb(base, warmUmber, 0.48)),
+                        incisionMid: rgbStr(mixRgb(base, warmUmber, 0.34)),
+                        incisionFloor: rgbStr(mixRgb(base, warmUmber, 0.22))
+                    };
+                }
+
+                cachedPaletteKey = baseHex;
+                cachedPalette = result;
+                return result;
+            }
+
+            function signedArea(nodes) {
+                let area = 0;
+                const n = nodes.length;
+                for (let i = 0; i < n; i++) {
+                    const p1 = nodes[i];
+                    const p2 = nodes[(i + 1) % n];
+                    area += (p1.x * p2.y - p2.x * p1.y);
+                }
+                return area * 0.5;
+            }
+
+            function getCentroid(nodes) {
+                let cx = 0;
+                let cy = 0;
+                const n = nodes.length;
+                for (let i = 0; i < n; i++) {
+                    cx += nodes[i].x;
+                    cy += nodes[i].y;
+                }
+                return { x: cx / n, y: cy / n };
+            }
+
+            // =========================================================================
+            // 3. GENERATORE PROCEDURALE GRANA AEROGRAFATA (STIPPLED NOISE)
+            // =========================================================================
+            function buildGrainTextures() {
+                const size = 256;
+
+                // 3a. Grana calda puntinata per la superficie dell'impasto
+                const doughTex = document.createElement('canvas');
+                doughTex.width = size;
+                doughTex.height = size;
+                const dCtx = doughTex.getContext('2d');
+                const dImg = dCtx.createImageData(size, size);
+                const dData = dImg.data;
+
+                let seed = 133791;
+                function rand() {
+                    seed = (seed * 1664525 + 1013904223) >>> 0;
+                    return seed / 4294967296;
+                }
+
+                for (let i = 0; i < size * size; i++) {
+                    const idx = i * 4;
+                    const r = rand();
+                    if (r < 0.42) {
+                        // Puntino scuro caldo (terracotta / pane dorato)
+                        dData[idx] = 148;
+                        dData[idx + 1] = 104;
+                        dData[idx + 2] = 62;
+                        dData[idx + 3] = Math.floor(14 + rand() * 34);
+                    } else if (r > 0.72) {
+                        // Puntino chiaro polveroso (farina fine)
+                        dData[idx] = 255;
+                        dData[idx + 1] = 250;
+                        dData[idx + 2] = 240;
+                        dData[idx + 3] = Math.floor(14 + rand() * 30);
+                    } else {
+                        dData[idx] = 200;
+                        dData[idx + 1] = 165;
+                        dData[idx + 2] = 125;
+                        dData[idx + 3] = Math.floor(rand() * 10);
+                    }
+                }
+                dCtx.putImageData(dImg, 0, 0);
+                doughGrainPattern = ctx.createPattern(doughTex, 'repeat');
+
+                // 3b. Maschera puntinata sabbiosa per l'ombra a terra (stile aerografo)
+                const shadowTex = document.createElement('canvas');
+                shadowTex.width = size;
+                shadowTex.height = size;
+                const sCtx = shadowTex.getContext('2d');
+                const sImg = sCtx.createImageData(size, size);
+                const sData = sImg.data;
+
+                for (let i = 0; i < size * size; i++) {
+                    const idx = i * 4;
+                    const n1 = rand();
+                    const n2 = rand();
+                    // Distribuzione puntinata densa ma granulosa
+                    const alpha = n1 < 0.24
+                        ? Math.floor(90 + n2 * 80)
+                        : (n1 < 0.68 ? Math.floor(170 + n2 * 70) : 255);
+                    sData[idx] = 0;
+                    sData[idx + 1] = 0;
+                    sData[idx + 2] = 0;
+                    sData[idx + 3] = alpha;
+                }
+                sCtx.putImageData(sImg, 0, 0);
+                shadowGrainPattern = shadowCtx.createPattern(shadowTex, 'repeat');
+            }
+
+            // =========================================================================
+            // 4. CLASSE DOUGHPIECE — FISICA VISCOELASTICA SOFT-BODY + INCISIONI MVC
+            // =========================================================================
+            class DoughPiece {
+                constructor(points) {
+                    this.nodes = points.map(p => ({
+                        x: p.x,
+                        y: p.y,
+                        ox: p.x,
+                        oy: p.y,
+                        lx: p.x,
+                        ly: p.y
+                    }));
+
+                    this.n = this.nodes.length;
+                    this.centroid = getCentroid(this.nodes);
+                    this.orientation = 0;
+
+                    // Area poligonale esatta (evita pressione spuria a riposo)
+                    this.initialArea = Math.abs(signedArea(this.nodes));
+                    this.targetArea = this.initialArea;
+                    this.committedArea = this.initialArea;
+
+                    // Raggio medio iniziale
+                    let rSum = 0;
+                    for (let i = 0; i < this.n; i++) {
+                        rSum += dist(this.centroid.x, this.centroid.y, this.nodes[i].x, this.nodes[i].y);
+                    }
+                    this.initialRadius = rSum / this.n;
+                    this.radius = this.initialRadius;
+
+                    // Lunghezze di riposo dei lati e corde strutturali
+                    this.restEdgeLen = [];
+                    this.baseEdgeLen = [];
+                    this.committedEdgeLen = [];
+                    for (let i = 0; i < this.n; i++) {
+                        const p1 = this.nodes[i];
+                        const p2 = this.nodes[(i + 1) % this.n];
+                        const l = dist(p1.x, p1.y, p2.x, p2.y);
+                        this.restEdgeLen.push(l);
+                        this.baseEdgeLen.push(l);
+                        this.committedEdgeLen.push(l);
+                    }
+
+                    // Corde diametrali e a quarto di giro per tenacia strutturale
+                    const half = Math.floor(this.n / 2);
+                    const quarter = Math.floor(this.n / 4);
+                    this.restDiamLen = [];
+                    this.restQuarterLen = [];
+                    for (let i = 0; i < this.n; i++) {
+                        const p = this.nodes[i];
+                        const opp = this.nodes[(i + half) % this.n];
+                        const qrt = this.nodes[(i + quarter) % this.n];
+                        this.restDiamLen.push(dist(p.x, p.y, opp.x, opp.y));
+                        this.restQuarterLen.push(dist(p.x, p.y, qrt.x, qrt.y));
+                    }
+
+                    // Memoria elastica (shape matching locale + stato plastico bloccato)
+                    this.baseRestOffsets = this.nodes.map(p => ({
+                        x: p.x - this.centroid.x,
+                        y: p.y - this.centroid.y
+                    }));
+                    this.restOffsets = this.baseRestOffsets.map(o => ({ x: o.x, y: o.y }));
+                    this.committedOffsets = this.baseRestOffsets.map(o => ({ x: o.x, y: o.y }));
+
+                    // Stato del ritiro elastico limitato (max 3 secondi, poi si blocca in forma)
+                    this.recoil = {
+                        active: false,
+                        elapsed: 0,
+                        duration: 3000,
+                        lastTime: 0,
+                        startOffsets: [],
+                        targetOffsets: [],
+                        startEdgeLen: [],
+                        targetEdgeLen: [],
+                        startArea: this.initialArea,
+                        targetArea: this.initialArea
+                    };
+
+                    // Incisioni decorative ancorate via Mean Value Coordinates
+                    this.incisions = [];
+
+                    // Stato oscillazione / anticipazione allo scroll
+                    this.jiggle = {
+                        energy: 0,
+                        phase: 0,
+                        vx: 0,
+                        vy: 0
+                    };
+
+                    // Stato animazione Smart Animate per il reset fluido
+                    this.resetAnim = null;
+
+                    // Cache bounding-box dell'ombra (evita ricalcoli di blur quando l'impasto è fermo)
+                    this.shadowCache = {
+                        dirty: true,
+                        color: null,
+                        boxX: 0,
+                        boxY: 0,
+                        boxW: 0,
+                        boxH: 0
+                    };
+                }
+
+                // Avvia un ritorno elastico e senza torsioni verso la forma iniziale al centro
+                startReset(targetCx, targetCy, targetRadius) {
+                    const startNodes = this.nodes.map(p => ({ x: p.x, y: p.y }));
+                    const startTheta = this.orientation;
+                    const targetTheta = startTheta + normalizeAngle(0 - startTheta);
+
+                    const targetNodes = [];
+                    for (let i = 0; i < this.n; i++) {
+                        const a = (i / this.n) * Math.PI * 2 + targetTheta;
+                        targetNodes.push({
+                            x: targetCx + Math.cos(a) * targetRadius,
+                            y: targetCy + Math.sin(a) * targetRadius
+                        });
+                    }
+
+                    const targetArea = Math.abs(signedArea(targetNodes));
+                    const fadingIncisions = this.incisions.map(inc => ({
+                        anchors: inc.anchors,
+                        width: inc.width
+                    }));
+
+                    this.incisions = [];
+                    this.recoil.active = false;
+                    this.jiggle.energy = 0;
+                    this.jiggle.vx = 0;
+                    this.jiggle.vy = 0;
+
+                    const h = clamp((state.hydrationPct - 50) / 45, 0, 1);
+
+                    this.resetAnim = {
+                        active: true,
+                        elapsed: 0,
+                        lastTime: performance.now(),
+                        duration: lerp(680, 860, h),
+                        curveK: lerp(6.6, 5.4, h),
+                        startNodes,
+                        targetNodes,
+                        startCx: this.centroid.x,
+                        startCy: this.centroid.y,
+                        targetCx,
+                        targetCy,
+                        targetRadius,
+                        startTheta,
+                        targetTheta,
+                        startArea: this.targetArea,
+                        targetArea,
+                        fadingIncisions
+                    };
+                    this.shadowCache.dirty = true;
+                }
+
+                // Interrompe il reset se l'utente afferra l'impasto a metà animazione
+                cancelReset() {
+                    if (!this.resetAnim) return;
+                    this.resetAnim = null;
+                    this.recoil.active = false;
+                    this.shadowCache.dirty = true;
+
+                    const half = Math.floor(this.n / 2);
+                    const quarter = Math.floor(this.n / 4);
+                    this.centroid = getCentroid(this.nodes);
+                    this.targetArea = Math.max(this.initialArea * 0.72, Math.abs(signedArea(this.nodes)));
+                    this.committedArea = this.targetArea;
+
+                    const cosT = Math.cos(-this.orientation);
+                    const sinT = Math.sin(-this.orientation);
+                    for (let i = 0; i < this.n; i++) {
+                        const p = this.nodes[i];
+                        p.ox = p.x;
+                        p.oy = p.y;
+                        const next = this.nodes[(i + 1) % this.n];
+                        const elen = dist(p.x, p.y, next.x, next.y);
+                        this.restEdgeLen[i] = elen;
+                        this.committedEdgeLen[i] = elen;
+                        const opp = this.nodes[(i + half) % this.n];
+                        const qrt = this.nodes[(i + quarter) % this.n];
+                        this.restDiamLen[i] = dist(p.x, p.y, opp.x, opp.y);
+                        this.restQuarterLen[i] = dist(p.x, p.y, qrt.x, qrt.y);
+
+                        const dx = p.x - this.centroid.x;
+                        const dy = p.y - this.centroid.y;
+                        const lx = dx * cosT - dy * sinT;
+                        const ly = dx * sinT + dy * cosT;
+                        this.restOffsets[i].x = lx;
+                        this.restOffsets[i].y = ly;
+                        this.committedOffsets[i].x = lx;
+                        this.committedOffsets[i].y = ly;
+                    }
+                }
+
+                // Interrompe un ritiro in corso se l'utente riprende a modellare l'impasto
+                interruptRecoil() {
+                    if (!this.recoil.active) return;
+                    this.recoil.active = false;
+
+                    // Assimila parzialmente il rilassamento già avvenuto prima della nuova presa
+                    for (let i = 0; i < this.n; i++) {
+                        this.committedOffsets[i].x = lerp(this.committedOffsets[i].x, this.restOffsets[i].x, 0.5);
+                        this.committedOffsets[i].y = lerp(this.committedOffsets[i].y, this.restOffsets[i].y, 0.5);
+                        this.committedEdgeLen[i] = lerp(this.committedEdgeLen[i], this.restEdgeLen[i], 0.5);
+                    }
+                    this.committedArea = lerp(this.committedArea, this.targetArea, 0.5);
+                }
+
+                // Calcola il ritiro elastico limitato al rilascio (max 3 secondi, poi si blocca)
+                startRecoil() {
+                    if (this.resetAnim) return;
+
+                    const h = clamp((state.hydrationPct - 50) / 45, 0, 1);
+                    const c = getCentroid(this.nodes);
+                    const cosInv = Math.cos(-this.orientation);
+                    const sinInv = Math.sin(-this.orientation);
+
+                    // Limite di memoria elastica: l'impasto richiama solo una quota della deformazione
+                    const elasticRatio = lerp(0.36, 0.18, h);
+                    const maxNodeRetract = this.initialRadius * lerp(0.30, 0.16, h);
+
+                    const startOffsets = [];
+                    const targetOffsets = [];
+                    const startEdgeLen = [];
+                    const targetEdgeLen = [];
+                    let maxPullMag = 0;
+
+                    for (let i = 0; i < this.n; i++) {
+                        const dx = this.nodes[i].x - c.x;
+                        const dy = this.nodes[i].y - c.y;
+                        const lx = dx * cosInv - dy * sinInv;
+                        const ly = dx * sinInv + dy * cosInv;
+                        startOffsets.push({ x: lx, y: ly });
+
+                        // Richiamo verso la forma memorizzata prima della presa, limitato dalla soglia plastica
+                        let pullX = (this.committedOffsets[i].x - lx) * elasticRatio;
+                        let pullY = (this.committedOffsets[i].y - ly) * elasticRatio;
+                        const pullMag = Math.hypot(pullX, pullY);
+                        if (pullMag > maxNodeRetract) {
+                            const s = maxNodeRetract / pullMag;
+                            pullX *= s;
+                            pullY *= s;
+                        }
+                        if (pullMag > maxPullMag) maxPullMag = Math.min(pullMag, maxNodeRetract);
+
+                        targetOffsets.push({ x: lx + pullX, y: ly + pullY });
+
+                        const next = this.nodes[(i + 1) % this.n];
+                        const curEdge = dist(this.nodes[i].x, this.nodes[i].y, next.x, next.y);
+                        startEdgeLen.push(curEdge);
+                        targetEdgeLen.push(lerp(curEdge, this.committedEdgeLen[i], elasticRatio));
+                    }
+
+                    const curArea = Math.max(this.initialArea * 0.72, Math.abs(signedArea(this.nodes)));
+                    const areaRecoilRatio = elasticRatio * 0.65;
+                    const targetArea = Math.max(this.initialArea * 0.85, lerp(curArea, this.committedArea, areaRecoilRatio));
+
+                    // Se lo spostamento è trascurabile, blocca subito la forma senza attendere
+                    if (maxPullMag < 0.8 && Math.abs(targetArea - curArea) < this.initialArea * 0.008) {
+                        this.lockCurrentShape();
+                        return;
+                    }
+
+                    // Smorza l'inerzia residua del rilascio per avviare un ritiro subito pulito e senza rimbalzi
+                    for (let i = 0; i < this.n; i++) {
+                        this.nodes[i].ox = lerp(this.nodes[i].ox, this.nodes[i].x, 0.7);
+                        this.nodes[i].oy = lerp(this.nodes[i].oy, this.nodes[i].y, 0.7);
+                    }
+
+                    // Durata fissa a 3000 ms: il ritiro prosegue regolare fino a fermarsi al 3° secondo
+                    const duration = 3000;
+
+                    this.recoil = {
+                        active: true,
+                        elapsed: 0,
+                        duration,
+                        lastTime: performance.now(),
+                        startOffsets,
+                        targetOffsets,
+                        startEdgeLen,
+                        targetEdgeLen,
+                        startArea: curArea,
+                        targetArea
+                    };
+                }
+
+                // Blocca definitivamente la forma attuale come nuova memoria plastica dell'impasto
+                lockCurrentShape() {
+                    this.recoil.active = false;
+                    this.centroid = getCentroid(this.nodes);
+                    const cosInv = Math.cos(-this.orientation);
+                    const sinInv = Math.sin(-this.orientation);
+
+                    let rSum = 0;
+                    for (let i = 0; i < this.n; i++) {
+                        const p = this.nodes[i];
+                        p.ox = p.x;
+                        p.oy = p.y;
+
+                        const dx = p.x - this.centroid.x;
+                        const dy = p.y - this.centroid.y;
+                        rSum += Math.hypot(dx, dy);
+
+                        const lx = dx * cosInv - dy * sinInv;
+                        const ly = dx * sinInv + dy * cosInv;
+                        this.restOffsets[i].x = lx;
+                        this.restOffsets[i].y = ly;
+                        this.committedOffsets[i].x = lx;
+                        this.committedOffsets[i].y = ly;
+
+                        const next = this.nodes[(i + 1) % this.n];
+                        const elen = dist(p.x, p.y, next.x, next.y);
+                        this.restEdgeLen[i] = elen;
+                        this.committedEdgeLen[i] = elen;
+                    }
+
+                    const curArea = Math.max(this.initialArea * 0.72, Math.abs(signedArea(this.nodes)));
+                    this.targetArea = curArea;
+                    this.committedArea = curArea;
+                    this.radius = rSum / this.n;
+                    this.shadowCache.dirty = true;
+                }
+
+                // Test punto-in-poligono (ray casting)
+                containsPoint(px, py) {
+                    let inside = false;
+                    for (let i = 0, j = this.n - 1; i < this.n; j = i++) {
+                        const xi = this.nodes[i].x;
+                        const yi = this.nodes[i].y;
+                        const xj = this.nodes[j].x;
+                        const yj = this.nodes[j].y;
+                        const intersect = ((yi > py) !== (yj > py)) &&
+                            (px < ((xj - xi) * (py - yi)) / ((yj - yi) || 1e-7) + xi);
+                        if (intersect) inside = !inside;
+                    }
+                    return inside;
+                }
+
+                // Calcola i pesi Mean Value Coordinates (MVC) per ancorare un punto interno alla geometria
+                computeMVC(px, py) {
+                    const n = this.n;
+                    const weights = new Float64Array(n);
+                    const sx = new Float64Array(n);
+                    const sy = new Float64Array(n);
+                    const r = new Float64Array(n);
+
+                    for (let i = 0; i < n; i++) {
+                        sx[i] = this.nodes[i].x - px;
+                        sy[i] = this.nodes[i].y - py;
+                        r[i] = Math.hypot(sx[i], sy[i]);
+                        if (r[i] < 1e-4) {
+                            weights[i] = 1;
+                            return weights;
+                        }
+                    }
+
+                    const tanHalf = new Float64Array(n);
+                    for (let i = 0; i < n; i++) {
+                        const j = (i + 1) % n;
+                        const dot = sx[i] * sx[j] + sy[i] * sy[j];
+                        const cross = sx[i] * sy[j] - sy[i] * sx[j];
+                        const denom = r[i] * r[j] + dot;
+                        if (Math.abs(denom) < 1e-6) {
+                            const t = r[i] / (r[i] + r[j]);
+                            weights[i] = 1 - t;
+                            weights[j] = t;
+                            return weights;
+                        }
+                        tanHalf[i] = cross / denom;
+                    }
+
+                    let wSum = 0;
+                    for (let i = 0; i < n; i++) {
+                        const prev = (i - 1 + n) % n;
+                        const w = (tanHalf[prev] + tanHalf[i]) / r[i];
+                        weights[i] = w;
+                        wSum += w;
+                    }
+
+                    if (Math.abs(wSum) < 1e-7) {
+                        for (let i = 0; i < n; i++) weights[i] = 1 / n;
+                    } else {
+                        const inv = 1 / wSum;
+                        for (let i = 0; i < n; i++) weights[i] *= inv;
+                    }
+                    return weights;
+                }
+
+                // Ricostruisce la posizione deformata di un punto interno dai suoi pesi MVC
+                evalMVC(weights) {
+                    let x = 0;
+                    let y = 0;
+                    for (let i = 0; i < this.n; i++) {
+                        const w = weights[i];
+                        x += this.nodes[i].x * w;
+                        y += this.nodes[i].y * w;
+                    }
+                    return { x, y };
+                }
+
+                // Registra una nuova incisione decorativa ancorata all'impasto
+                addIncision(rawStroke, width) {
+                    if (!rawStroke || rawStroke.length < 2) return false;
+
+                    // Filtra i punti effettivamente interni all'impasto
+                    const insidePts = rawStroke.filter(p => this.containsPoint(p.x, p.y));
+                    if (insidePts.length < 2) return false;
+
+                    // Calcola lunghezza totale del tratto
+                    let totalLen = 0;
+                    const cumLen = [0];
+                    for (let i = 1; i < insidePts.length; i++) {
+                        totalLen += dist(insidePts[i - 1].x, insidePts[i - 1].y, insidePts[i].x, insidePts[i].y);
+                        cumLen.push(totalLen);
+                    }
+                    if (totalLen < 12) return false;
+
+                    // Ricampiona in modo uniforme per curve morbide durante la deformazione
+                    const samples = clamp(Math.round(totalLen / 9), 10, 32);
+                    const resampled = [];
+                    for (let s = 0; s < samples; s++) {
+                        const targetD = (s / (samples - 1)) * totalLen;
+                        let idx = 0;
+                        while (idx < cumLen.length - 2 && cumLen[idx + 1] < targetD) {
+                            idx++;
+                        }
+                        const segLen = Math.max(cumLen[idx + 1] - cumLen[idx], 1e-5);
+                        const t = clamp((targetD - cumLen[idx]) / segLen, 0, 1);
+                        resampled.push({
+                            x: lerp(insidePts[idx].x, insidePts[idx + 1].x, t),
+                            y: lerp(insidePts[idx].y, insidePts[idx + 1].y, t)
+                        });
+                    }
+
+                    const anchors = resampled.map(pt => this.computeMVC(pt.x, pt.y));
+                    this.incisions.push({ anchors, width });
+                    return true;
+                }
+
+                // Applica un'anticipazione viscosa allo scroll (bilanciata sul baricentro: zero traslazione netta)
+                applyScrollImpulse(deltaX, deltaY) {
+                    if (this.resetAnim) return;
+
+                    const h = clamp((state.hydrationPct - 50) / 45, 0, 1);
+                    const nx = clamp(deltaX / 120, -1.6, 1.6);
+                    const ny = clamp(deltaY / 120, -1.6, 1.6);
+                    const mag = Math.hypot(nx, ny);
+                    if (mag < 0.02) return;
+
+                    const amp = lerp(0.28, 0.85, h);
+                    this.jiggle.energy = clamp(this.jiggle.energy + mag * 0.28 * amp, 0, 1.0);
+                    this.jiggle.vx = clamp(this.jiggle.vx + nx * 1.4 * amp, -3.5, 3.5);
+                    this.jiggle.vy = clamp(this.jiggle.vy + ny * 1.4 * amp, -3.5, 3.5);
+
+                    // Piccola compressione d'anticipazione a somma vettoriale nulla
+                    const c = getCentroid(this.nodes);
+                    const squash = clamp(ny * 0.018 * amp, -0.045, 0.045);
+                    let sumX = 0;
+                    let sumY = 0;
+                    const offX = new Float64Array(this.n);
+                    const offY = new Float64Array(this.n);
+
+                    for (let i = 0; i < this.n; i++) {
+                        const rx = this.nodes[i].x - c.x;
+                        const ry = this.nodes[i].y - c.y;
+                        const ox = rx * squash;
+                        const oy = -ry * squash;
+                        offX[i] = ox;
+                        offY[i] = oy;
+                        sumX += ox;
+                        sumY += oy;
+                    }
+
+                    const meanX = sumX / this.n;
+                    const meanY = sumY / this.n;
+                    for (let i = 0; i < this.n; i++) {
+                        this.nodes[i].x += offX[i] - meanX;
+                        this.nodes[i].y += offY[i] - meanY;
+                    }
+                    this.shadowCache.dirty = true;
+                }
+
+                // Aggiorna fisica, interazioni, ritiro da 3 secondi e Smart Animate Reset
+                update() {
+                    // Memorizza le posizioni di inizio frame per stimare lo spostamento effettivo
+                    for (let i = 0; i < this.n; i++) {
+                        this.nodes[i].lx = this.nodes[i].x;
+                        this.nodes[i].ly = this.nodes[i].y;
+                    }
+
+                    // 0) Gestione Smart Animate Reset (curva criticamente smorzata, zero rimbalzi)
+                    if (this.resetAnim && this.resetAnim.active) {
+                        const anim = this.resetAnim;
+                        const now = performance.now();
+                        const dt = clamp(now - anim.lastTime, 0, 50);
+                        anim.lastTime = now;
+                        anim.elapsed += dt;
+
+                        const rawT = clamp(anim.elapsed / anim.duration, 0, 1);
+                        const k = anim.curveK;
+                        const endVal = 1 - (1 + k) * Math.exp(-k);
+                        const ease = rawT >= 1
+                            ? 1
+                            : (1 - (1 + k * rawT) * Math.exp(-k * rawT)) / endVal;
+
+                        for (let i = 0; i < this.n; i++) {
+                            const p = this.nodes[i];
+                            p.x = lerp(anim.startNodes[i].x, anim.targetNodes[i].x, ease);
+                            p.y = lerp(anim.startNodes[i].y, anim.targetNodes[i].y, ease);
+                            p.ox = p.x;
+                            p.oy = p.y;
+                        }
+
+                        this.orientation = lerp(anim.startTheta, anim.targetTheta, ease);
+                        this.targetArea = lerp(anim.startArea, anim.targetArea, ease);
+                        this.centroid = getCentroid(this.nodes);
+                        let rSum = 0;
+                        for (let i = 0; i < this.n; i++) {
+                            rSum += dist(this.centroid.x, this.centroid.y, this.nodes[i].x, this.nodes[i].y);
+                        }
+                        this.radius = rSum / this.n;
+                        this.shadowCache.dirty = true;
+
+                        if (rawT >= 1) {
+                            this.orientation = 0;
+                            this.initialRadius = anim.targetRadius;
+                            this.radius = anim.targetRadius;
+                            this.initialArea = anim.targetArea;
+                            this.targetArea = anim.targetArea;
+                            this.committedArea = anim.targetArea;
+
+                            const half = Math.floor(this.n / 2);
+                            const quarter = Math.floor(this.n / 4);
+                            for (let i = 0; i < this.n; i++) {
+                                const p = this.nodes[i];
+                                p.x = anim.targetNodes[i].x;
+                                p.y = anim.targetNodes[i].y;
+                                p.ox = p.x;
+                                p.oy = p.y;
+
+                                const next = this.nodes[(i + 1) % this.n];
+                                const elen = dist(p.x, p.y, next.x, next.y);
+                                this.restEdgeLen[i] = elen;
+                                this.baseEdgeLen[i] = elen;
+                                this.committedEdgeLen[i] = elen;
+
+                                const ox = p.x - anim.targetCx;
+                                const oy = p.y - anim.targetCy;
+                                this.baseRestOffsets[i].x = ox;
+                                this.baseRestOffsets[i].y = oy;
+                                this.restOffsets[i].x = ox;
+                                this.restOffsets[i].y = oy;
+                                this.committedOffsets[i].x = ox;
+                                this.committedOffsets[i].y = oy;
+                            }
+                            for (let i = 0; i < this.n; i++) {
+                                const p = this.nodes[i];
+                                const opp = this.nodes[(i + half) % this.n];
+                                const qrt = this.nodes[(i + quarter) % this.n];
+                                this.restDiamLen[i] = dist(p.x, p.y, opp.x, opp.y);
+                                this.restQuarterLen[i] = dist(p.x, p.y, qrt.x, qrt.y);
+                            }
+
+                            this.centroid = { x: anim.targetCx, y: anim.targetCy };
+                            this.resetAnim = null;
+                            return 0;
+                        }
+                        return 1;
+                    }
+
+                    const h = clamp((state.hydrationPct - 50) / 45, 0, 1);
+                    const isModeling = state.pointer.down && state.tool === 'model';
+                    const areaScale = Math.sqrt(Math.max(0.5, this.targetArea / this.initialArea));
+
+                    // 1) Integrazione Verlet viscosa (smorzamento pastoso: niente rimbalzi elastici)
+                    const baseDamping = isModeling
+                        ? lerp(0.54, 0.64, h)
+                        : lerp(0.50, 0.66, h);
+
+                    for (let i = 0; i < this.n; i++) {
+                        const p = this.nodes[i];
+                        let vx = (p.x - p.ox) * baseDamping;
+                        let vy = (p.y - p.oy) * baseDamping;
+                        if (!isModeling && !this.recoil.active && this.jiggle.energy <= 0.004) {
+                            if (Math.hypot(vx, vy) < 0.025) {
+                                vx = 0;
+                                vy = 0;
+                            }
+                        }
+                        p.ox = p.x;
+                        p.oy = p.y;
+                        p.x += vx;
+                        p.y += vy;
+                    }
+
+                    // 2) Oscillazione viscosa allo scroll (a somma zero sul baricentro)
+                    if (this.jiggle.energy > 0.004) {
+                        this.jiggle.phase += lerp(0.16, 0.22, h);
+                        this.jiggle.energy *= lerp(0.83, 0.89, h);
+                        this.jiggle.vx *= 0.82;
+                        this.jiggle.vy *= 0.82;
+
+                        const c = getCentroid(this.nodes);
+                        const waveAmp = this.jiggle.energy * lerp(1.1, 3.2, h);
+                        let sumX = 0;
+                        let sumY = 0;
+                        const offX = new Float64Array(this.n);
+                        const offY = new Float64Array(this.n);
+
+                        for (let i = 0; i < this.n; i++) {
+                            const angle = (i / this.n) * Math.PI * 2;
+                            const rx = this.nodes[i].x - c.x;
+                            const ry = this.nodes[i].y - c.y;
+                            const rLen = Math.hypot(rx, ry) || 1;
+                            const mode2 = Math.sin(this.jiggle.phase + angle * 2) * waveAmp * 0.55;
+                            const mode3 = Math.cos(this.jiggle.phase * 1.25 - angle * 3) * waveAmp * 0.28;
+                            const radial = mode2 + mode3;
+
+                            const ox = (rx / rLen) * radial + Math.sin(this.jiggle.phase) * this.jiggle.vx * 0.14;
+                            const oy = (ry / rLen) * radial + Math.sin(this.jiggle.phase) * this.jiggle.vy * 0.14;
+                            offX[i] = ox;
+                            offY[i] = oy;
+                            sumX += ox;
+                            sumY += oy;
+                        }
+
+                        const meanX = sumX / this.n;
+                        const meanY = sumY / this.n;
+                        for (let i = 0; i < this.n; i++) {
+                            this.nodes[i].x += offX[i] - meanX;
+                            this.nodes[i].y += offY[i] - meanY;
+                        }
+                    } else {
+                        this.jiggle.energy = 0;
+                        this.jiggle.vx = 0;
+                        this.jiggle.vy = 0;
+                    }
+
+                    // 3) Stima dell'orientamento medio (Procrustes 2D per ruotare texture e shape matching)
+                    const center = getCentroid(this.nodes);
+                    let num = 0;
+                    let den = 0;
+                    for (let i = 0; i < this.n; i++) {
+                        const dx = this.nodes[i].x - center.x;
+                        const dy = this.nodes[i].y - center.y;
+                        const rx = this.restOffsets[i].x;
+                        const ry = this.restOffsets[i].y;
+                        num += rx * dy - ry * dx;
+                        den += rx * dx + ry * dy;
+                    }
+                    if (Math.hypot(num, den) > 1e-4) {
+                        const targetAngle = Math.atan2(num, den);
+                        this.orientation += normalizeAngle(targetAngle - this.orientation) * 0.25;
+                    }
+                    const cosT = Math.cos(this.orientation);
+                    const sinT = Math.sin(this.orientation);
+
+                    // 4) Interazione del puntatore (Tira / Stendi / Spingi) oppure ritiro lineare da 3s
+                    let recoilProgress = 0;
+                    let shouldLockAfterSolve = false;
+
+                    if (isModeling) {
+                        const mx = state.pointer.x;
+                        const my = state.pointer.y;
+                        const mdx = clamp(mx - state.pointer.px, -42, 42);
+                        const mdy = clamp(my - state.pointer.py, -42, 42);
+                        const dragSpeed = Math.hypot(mdx, mdy);
+
+                        const cosInv = Math.cos(-this.orientation);
+                        const sinInv = Math.sin(-this.orientation);
+
+                        if (state.touchType === 'tira') {
+                            // TIRA: ancora leggermente la parte opposta sul piano mentre stira localmente il lembo
+                            const grabR = this.radius * 0.92;
+                            const pullStrength = lerp(0.58, 0.78, h);
+                            const anchorFriction = lerp(0.28, 0.16, h);
+
+                            for (let i = 0; i < this.n; i++) {
+                                const p = this.nodes[i];
+                                const d = dist(mx, my, p.x, p.y);
+                                if (d < grabR) {
+                                    const w = Math.pow(1 - d / grabR, 1.35);
+                                    p.x += mdx * w * pullStrength;
+                                    p.y += mdy * w * pullStrength;
+                                } else {
+                                    // Leggera aderenza sul piano per far stirare la pasta invece di traslarla in blocco
+                                    p.x = lerp(p.x, p.ox, anchorFriction);
+                                    p.y = lerp(p.y, p.oy, anchorFriction);
+                                }
+                            }
+
+                            // Scorrimento plastico lento delle fibre sotto tensione
+                            const creep = lerp(0.032, 0.065, h);
+                            const cNow = getCentroid(this.nodes);
+                            for (let i = 0; i < this.n; i++) {
+                                const dx = this.nodes[i].x - cNow.x;
+                                const dy = this.nodes[i].y - cNow.y;
+                                const lx = dx * cosInv - dy * sinInv;
+                                const ly = dx * sinInv + dy * cosInv;
+                                this.restOffsets[i].x = lerp(this.restOffsets[i].x, lx, creep);
+                                this.restOffsets[i].y = lerp(this.restOffsets[i].y, ly, creep);
+
+                                const next = this.nodes[(i + 1) % this.n];
+                                const curEdge = dist(this.nodes[i].x, this.nodes[i].y, next.x, next.y);
+                                const maxEdge = this.baseEdgeLen[i] * 2.4;
+                                this.restEdgeLen[i] = clamp(lerp(this.restEdgeLen[i], curEdge, creep * 1.15), this.baseEdgeLen[i] * 0.55, maxEdge);
+                            }
+                        } else if (state.touchType === 'stendi') {
+                            // STENDI: schiaccia radialmente sotto il palmo e allarga la superficie dell'impasto
+                            const pressR = this.radius * 1.15;
+                            const spreadForce = lerp(0.55, 0.95, h) * (0.4 + Math.min(dragSpeed, 18) * 0.08);
+                            let touched = false;
+
+                            for (let i = 0; i < this.n; i++) {
+                                const p = this.nodes[i];
+                                const dx = p.x - mx;
+                                const dy = p.y - my;
+                                const d = Math.hypot(dx, dy) || 1;
+                                if (d < pressR) {
+                                    touched = true;
+                                    const w = Math.pow(1 - d / pressR, 1.15);
+                                    p.x += (dx / d) * spreadForce * w * 2.1 + mdx * w * 0.24;
+                                    p.y += (dy / d) * spreadForce * w * 2.1 + mdy * w * 0.24;
+                                }
+                            }
+
+                            if (touched) {
+                                const maxArea = this.initialArea * 3.1;
+                                const areaGrow = this.initialArea * lerp(0.0045, 0.0085, h) * (0.45 + Math.min(dragSpeed, 16) * 0.06);
+                                this.targetArea = Math.min(maxArea, this.targetArea + areaGrow);
+
+                                const creep = lerp(0.055, 0.095, h);
+                                const cNow = getCentroid(this.nodes);
+                                for (let i = 0; i < this.n; i++) {
+                                    const dx = this.nodes[i].x - cNow.x;
+                                    const dy = this.nodes[i].y - cNow.y;
+                                    const lx = dx * cosInv - dy * sinInv;
+                                    const ly = dx * sinInv + dy * cosInv;
+                                    this.restOffsets[i].x = lerp(this.restOffsets[i].x, lx, creep);
+                                    this.restOffsets[i].y = lerp(this.restOffsets[i].y, ly, creep);
+
+                                    const next = this.nodes[(i + 1) % this.n];
+                                    const curEdge = dist(this.nodes[i].x, this.nodes[i].y, next.x, next.y);
+                                    this.restEdgeLen[i] = clamp(lerp(this.restEdgeLen[i], curEdge, creep * 1.2), this.baseEdgeLen[i] * 0.65, this.baseEdgeLen[i] * 2.3);
+                                }
+                            }
+                        } else {
+                            // SPINGI: modellazione compatta per scolpire i bordi senza allargare l'area
+                            const pushR = this.radius * 0.62;
+                            const pushStrength = lerp(0.68, 0.86, h);
+
+                            for (let i = 0; i < this.n; i++) {
+                                const p = this.nodes[i];
+                                const d = dist(mx, my, p.x, p.y);
+                                if (d < pushR) {
+                                    const w = Math.pow(1 - d / pushR, 1.3);
+                                    p.x += mdx * w * pushStrength;
+                                    p.y += mdy * w * pushStrength;
+                                }
+                            }
+
+                            const creep = lerp(0.04, 0.075, h);
+                            const cNow = getCentroid(this.nodes);
+                            for (let i = 0; i < this.n; i++) {
+                                const dx = this.nodes[i].x - cNow.x;
+                                const dy = this.nodes[i].y - cNow.y;
+                                const lx = dx * cosInv - dy * sinInv;
+                                const ly = dx * sinInv + dy * cosInv;
+                                this.restOffsets[i].x = lerp(this.restOffsets[i].x, lx, creep);
+                                this.restOffsets[i].y = lerp(this.restOffsets[i].y, ly, creep);
+                            }
+                        }
+                    } else if (this.recoil.active) {
+                        const now = performance.now();
+                        const dt = clamp(now - this.recoil.lastTime, 0, 50);
+                        this.recoil.lastTime = now;
+                        this.recoil.elapsed += dt;
+
+                        recoilProgress = clamp(this.recoil.elapsed / this.recoil.duration, 0, 1);
+                        // Curva quasi lineare: appena più veloce all'inizio, poi costante fino a fermarsi al 3° secondo
+                        const ease = 1 - Math.pow(1 - recoilProgress, 1.45);
+
+                        this.targetArea = lerp(this.recoil.startArea, this.recoil.targetArea, ease);
+                        for (let i = 0; i < this.n; i++) {
+                            this.restOffsets[i].x = lerp(this.recoil.startOffsets[i].x, this.recoil.targetOffsets[i].x, ease);
+                            this.restOffsets[i].y = lerp(this.recoil.startOffsets[i].y, this.recoil.targetOffsets[i].y, ease);
+                            this.restEdgeLen[i] = lerp(this.recoil.startEdgeLen[i], this.recoil.targetEdgeLen[i], ease);
+                        }
+
+                        if (recoilProgress >= 1) {
+                            shouldLockAfterSolve = true;
+                        }
+                    }
+
+                    // 5) Risolutore iterativo dei vincoli (18 iterazioni -> tenace, pastoso, zero rimbalzi)
+                    const iterations = 18;
+                    const half = Math.floor(this.n / 2);
+                    const quarter = Math.floor(this.n / 4);
+                    const edgeStiff = lerp(0.72, 0.48, h);
+                    const bendStiff = lerp(0.24, 0.12, h);
+                    const chordStiff = lerp(0.050, 0.020, h);
+                    const pressureStiff = lerp(0.46, 0.34, h);
+                    let shapeStiff;
+                    if (isModeling) {
+                        shapeStiff = lerp(0.022, 0.008, h);
+                    } else if (this.recoil.active) {
+                        // Inseguimento costante e fedele alla curva lineare durante i 3 secondi di ritiro
+                        shapeStiff = lerp(0.14, 0.11, h);
+                    } else {
+                        // Forma bloccata: mantiene esattamente la silhouette scolpita
+                        shapeStiff = lerp(0.11, 0.08, h);
+                    }
+
+                    for (let iter = 0; iter < iterations; iter++) {
+                        // 5a. Vincoli perimetrali (pelle elastica dell'impasto)
+                        for (let i = 0; i < this.n; i++) {
+                            const p1 = this.nodes[i];
+                            const p2 = this.nodes[(i + 1) % this.n];
+                            const dx = p2.x - p1.x;
+                            const dy = p2.y - p1.y;
+                            const d = Math.hypot(dx, dy) || 1e-4;
+                            const target = this.restEdgeLen[i];
+                            const diff = ((d - target) / d) * 0.5 * edgeStiff;
+                            p1.x += dx * diff;
+                            p1.y += dy * diff;
+                            p2.x -= dx * diff;
+                            p2.y -= dy * diff;
+                        }
+
+                        // 5b. Curvatura morbida (evita spigoli e pieghe secche)
+                        for (let i = 0; i < this.n; i++) {
+                            const prev = this.nodes[(i - 1 + this.n) % this.n];
+                            const curr = this.nodes[i];
+                            const next = this.nodes[(i + 1) % this.n];
+                            const mx = (prev.x + next.x) * 0.5;
+                            const my = (prev.y + next.y) * 0.5;
+                            curr.x += (mx - curr.x) * bendStiff * 0.12;
+                            curr.y += (my - curr.y) * bendStiff * 0.12;
+                        }
+
+                        // 5c. Pressione idrostatica interna a somma ESATTAMENTE zero (niente deriva autonoma!)
+                        if (iter % 2 === 0) {
+                            const currArea = Math.abs(signedArea(this.nodes));
+                            let sumEdgeLenSq = 0;
+                            for (let i = 0; i < this.n; i++) {
+                                const p1 = this.nodes[i];
+                                const p2 = this.nodes[(i + 1) % this.n];
+                                const dx = p2.x - p1.x;
+                                const dy = p2.y - p1.y;
+                                sumEdgeLenSq += dx * dx + dy * dy;
+                            }
+
+                            const areaDiff = this.targetArea - currArea;
+                            const scale = clamp(areaDiff / (sumEdgeLenSq + 1), -0.14, 0.14) * pressureStiff;
+                            if (Math.abs(scale) > 1e-6) {
+                                // Con winding orario (signedArea > 0), la normale esterna (dy, -dx)
+                                // ha somma vettoriale esattamente 0 su qualunque poligono chiuso.
+                                const sign = signedArea(this.nodes) >= 0 ? 1 : -1;
+                                const k = 0.5 * scale * sign;
+                                for (let i = 0; i < this.n; i++) {
+                                    const p1 = this.nodes[i];
+                                    const p2 = this.nodes[(i + 1) % this.n];
+                                    const fx = (p2.y - p1.y) * k;
+                                    const fy = -(p2.x - p1.x) * k;
+                                    p1.x += fx;
+                                    p1.y += fy;
+                                    p2.x += fx;
+                                    p2.y += fy;
+                                }
+                            }
+                        }
+
+                        // 5d. Corde diametrali e trasversali per impedire collassi o auto-intersezioni
+                        if (iter % 3 === 0) {
+                            for (let i = 0; i < half; i++) {
+                                const p1 = this.nodes[i];
+                                const p2 = this.nodes[i + half];
+                                const dx = p2.x - p1.x;
+                                const dy = p2.y - p1.y;
+                                const d = Math.hypot(dx, dy) || 1e-4;
+                                const minD = this.restDiamLen[i] * areaScale * 0.58;
+                                if (d < minD) {
+                                    const diff = ((d - minD) / d) * 0.5 * chordStiff * 3.0;
+                                    p1.x += dx * diff;
+                                    p1.y += dy * diff;
+                                    p2.x -= dx * diff;
+                                    p2.y -= dy * diff;
+                                }
+                            }
+
+                            for (let i = 0; i < this.n; i += 2) {
+                                const p1 = this.nodes[i];
+                                const p2 = this.nodes[(i + quarter) % this.n];
+                                const dx = p2.x - p1.x;
+                                const dy = p2.y - p1.y;
+                                const d = Math.hypot(dx, dy) || 1e-4;
+                                const minQ = this.restQuarterLen[i] * areaScale * 0.55;
+                                if (d < minQ) {
+                                    const diff = ((d - minQ) / d) * 0.5 * chordStiff * 2.2;
+                                    p1.x += dx * diff;
+                                    p1.y += dy * diff;
+                                    p2.x -= dx * diff;
+                                    p2.y -= dy * diff;
+                                }
+                            }
+                        }
+
+                        // 5e. Richiamo elastico verso la forma ricordata (shape matching con ritiro)
+                        if (iter === iterations - 1) {
+                            const c = getCentroid(this.nodes);
+                            for (let i = 0; i < this.n; i++) {
+                                const rx = this.restOffsets[i].x;
+                                const ry = this.restOffsets[i].y;
+                                const tx = c.x + (rx * cosT - ry * sinT);
+                                const ty = c.y + (rx * sinT + ry * cosT);
+                                this.nodes[i].x += (tx - this.nodes[i].x) * shapeStiff;
+                                this.nodes[i].y += (ty - this.nodes[i].y) * shapeStiff;
+                            }
+                        }
+
+                        // 5f. Contenimento morbido entro i bordi della viewport
+                        const pad = 26;
+                        for (let i = 0; i < this.n; i++) {
+                            const p = this.nodes[i];
+                            if (p.x < pad) p.x = pad;
+                            else if (p.x > state.width - pad) p.x = state.width - pad;
+                            if (p.y < pad) p.y = pad;
+                            else if (p.y > state.height - pad) p.y = state.height - pad;
+                        }
+                    }
+
+                    // Allo scadere del ritiro (<= 3 secondi) blocca definitivamente l'impasto in questa forma
+                    if (shouldLockAfterSolve) {
+                        this.lockCurrentShape();
+                        return 0;
+                    }
+
+                    // Aggiorna centroide, raggio medio e calcola lo spostamento massimo del frame
+                    this.centroid = getCentroid(this.nodes);
+                    let rSum = 0;
+                    let maxMotion = 0;
+                    for (let i = 0; i < this.n; i++) {
+                        const p = this.nodes[i];
+                        rSum += dist(this.centroid.x, this.centroid.y, p.x, p.y);
+                        const moved = Math.hypot(p.x - p.lx, p.y - p.ly);
+                        if (moved > maxMotion) maxMotion = moved;
+                    }
+                    this.radius = rSum / this.n;
+
+                    if (maxMotion > 0.002) {
+                        this.shadowCache.dirty = true;
+                    }
+                    return maxMotion;
+                }
+
+                // Traccia il contorno morbido chiuso (quadratic midpoint spline)
+                traceSmoothPath(context) {
+                    const n = this.n;
+                    const first = this.nodes[0];
+                    const last = this.nodes[n - 1];
+                    context.beginPath();
+                    context.moveTo((last.x + first.x) * 0.5, (last.y + first.y) * 0.5);
+                    for (let i = 0; i < n; i++) {
+                        const curr = this.nodes[i];
+                        const next = this.nodes[(i + 1) % n];
+                        const mx = (curr.x + next.x) * 0.5;
+                        const my = (curr.y + next.y) * 0.5;
+                        context.quadraticCurveTo(curr.x, curr.y, mx, my);
+                    }
+                    context.closePath();
+                }
+
+                // Disegna l'ombra calda aerografata e granulosa usando un buffer ritagliato sul bounding box
+                // (blur a metà risoluzione + grana nitida a 1x + cache quando la forma è ferma)
+                drawGrainyDropShadow(targetCtx, palette) {
+                    const cache = this.shadowCache;
+
+                    if (cache.dirty || cache.color !== palette.dropShadow || cache.boxW <= 0) {
+                        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+                        for (let i = 0; i < this.n; i++) {
+                            const p = this.nodes[i];
+                            if (p.x < minX) minX = p.x;
+                            if (p.y < minY) minY = p.y;
+                            if (p.x > maxX) maxX = p.x;
+                            if (p.y > maxY) maxY = p.y;
+                        }
+
+                        // Margine sufficiente a contenere entrambi gli aloni di blur senza mai tagliarli
+                        const boxX = Math.max(0, Math.floor(minX - 104));
+                        const boxY = Math.max(0, Math.floor(minY - 96));
+                        const boxMaxX = Math.min(state.width, Math.ceil(maxX + 96));
+                        const boxMaxY = Math.min(state.height, Math.ceil(maxY + 120));
+                        const boxW = Math.max(1, boxMaxX - boxX);
+                        const boxH = Math.max(1, boxMaxY - boxY);
+
+                        const blurW = Math.max(1, Math.ceil(boxW * SHADOW_BLUR_SCALE));
+                        const blurH = Math.max(1, Math.ceil(boxH * SHADOW_BLUR_SCALE));
+
+                        // Ridimensiona i buffer offscreen a scatti di 64px per evitare riallocazioni GPU continue
+                        const targetBufW = Math.ceil(boxW / 64) * 64;
+                        const targetBufH = Math.ceil(boxH / 64) * 64;
+                        if (shadowBuffer.width < boxW || shadowBuffer.height < boxH ||
+                            shadowBuffer.width > targetBufW + 256 || shadowBuffer.height > targetBufH + 256) {
+                            shadowBuffer.width = targetBufW;
+                            shadowBuffer.height = targetBufH;
+                        }
+
+                        const targetBlurBufW = Math.ceil(blurW / 32) * 32;
+                        const targetBlurBufH = Math.ceil(blurH / 32) * 32;
+                        if (shadowBlurBuffer.width < blurW || shadowBlurBuffer.height < blurH ||
+                            shadowBlurBuffer.width > targetBlurBufW + 128 || shadowBlurBuffer.height > targetBlurBufH + 128) {
+                            shadowBlurBuffer.width = targetBlurBufW;
+                            shadowBlurBuffer.height = targetBlurBufH;
+                        }
+
+                        // Passata 1: blur morbido sul piccolo buffer a metà risoluzione
+                        const thinness = clamp((this.targetArea / this.initialArea - 1) / 2.1, 0, 1);
+                        const bCtx = shadowBlurCtx;
+                        bCtx.save();
+                        bCtx.setTransform(1, 0, 0, 1, 0, 0);
+                        bCtx.clearRect(0, 0, blurW, blurH);
+                        bCtx.scale(SHADOW_BLUR_SCALE, SHADOW_BLUR_SCALE);
+                        bCtx.translate(-boxX, -boxY);
+
+                        this.traceSmoothPath(bCtx);
+                        bCtx.shadowColor = palette.dropShadow;
+                        bCtx.shadowBlur = (34 - thinness * 12) * SHADOW_BLUR_SCALE;
+                        bCtx.shadowOffsetX = (-5 + thinness * 2) * SHADOW_BLUR_SCALE;
+                        bCtx.shadowOffsetY = (18 - thinness * 8) * SHADOW_BLUR_SCALE;
+                        bCtx.fillStyle = palette.dropShadow;
+                        bCtx.fill();
+
+                        // Seconda passata più ampia per l'alone sabbioso esterno
+                        bCtx.shadowBlur = (54 - thinness * 18) * SHADOW_BLUR_SCALE;
+                        bCtx.shadowOffsetX = (-8 + thinness * 3) * SHADOW_BLUR_SCALE;
+                        bCtx.shadowOffsetY = (24 - thinness * 10) * SHADOW_BLUR_SCALE;
+                        bCtx.globalAlpha = 0.45 - thinness * 0.12;
+                        bCtx.fill();
+                        bCtx.restore();
+
+                        // Passata 2: compositing sul buffer 1x con grana puntinata ancorata al piano
+                        const sCtx = shadowCtx;
+                        sCtx.save();
+                        sCtx.setTransform(1, 0, 0, 1, 0, 0);
+                        sCtx.clearRect(0, 0, boxW, boxH);
+                        sCtx.imageSmoothingEnabled = true;
+                        sCtx.imageSmoothingQuality = 'high';
+                        sCtx.drawImage(shadowBlurBuffer, 0, 0, blurW, blurH, 0, 0, boxW, boxH);
+
+                        sCtx.globalCompositeOperation = 'destination-in';
+                        sCtx.translate(-boxX, -boxY);
+                        sCtx.fillStyle = shadowGrainPattern;
+                        sCtx.fillRect(boxX, boxY, boxW, boxH);
+                        sCtx.restore();
+
+                        cache.dirty = false;
+                        cache.color = palette.dropShadow;
+                        cache.boxX = boxX;
+                        cache.boxY = boxY;
+                        cache.boxW = boxW;
+                        cache.boxH = boxH;
+                    }
+
+                    targetCtx.save();
+                    targetCtx.globalAlpha = 0.82;
+                    targetCtx.drawImage(
+                        shadowBuffer,
+                        0, 0, cache.boxW, cache.boxH,
+                        cache.boxX, cache.boxY, cache.boxW, cache.boxH
+                    );
+                    targetCtx.restore();
+                }
+
+                // Costruisce il poligono a mandorla/fuso con punte affusolate per una singola incisione
+                buildIncisionPolygon(pts, maxHalfWidth) {
+                    const count = pts.length;
+                    if (count < 2) return null;
+
+                    const leftSide = [];
+                    const rightSide = [];
+
+                    for (let i = 0; i < count; i++) {
+                        const prev = pts[Math.max(0, i - 1)];
+                        const next = pts[Math.min(count - 1, i + 1)];
+                        let tx = next.x - prev.x;
+                        let ty = next.y - prev.y;
+                        const len = Math.hypot(tx, ty) || 1;
+                        tx /= len;
+                        ty /= len;
+
+                        const nx = -ty;
+                        const ny = tx;
+                        const t = i / (count - 1);
+                        const profile = Math.pow(Math.sin(Math.PI * t), 0.72);
+                        const hw = maxHalfWidth * profile;
+
+                        leftSide.push({ x: pts[i].x + nx * hw, y: pts[i].y + ny * hw });
+                        rightSide.push({ x: pts[i].x - nx * hw, y: pts[i].y - ny * hw });
+                    }
+
+                    return { leftSide, rightSide };
+                }
+
+                // Disegna una singola incisione SENZA alcun contorno (solo riempimento più scuro + grana)
+                drawSingleIncision(context, pts, width, palette, alphaScale = 1) {
+                    const poly = this.buildIncisionPolygon(pts, width * 0.5);
+                    if (!poly) return;
+
+                    const { leftSide, rightSide } = poly;
+                    const start = pts[0];
+                    const end = pts[pts.length - 1];
+                    const mid = pts[Math.floor(pts.length * 0.5)];
+
+                    // Vettore perpendicolare al taglio per il gradiente morbido di profondità interna
+                    const dx = end.x - start.x;
+                    const dy = end.y - start.y;
+                    const len = Math.hypot(dx, dy) || 1;
+                    const nx = -dy / len;
+                    const ny = dx / len;
+
+                    context.save();
+                    context.globalAlpha *= alphaScale;
+
+                    context.beginPath();
+                    context.moveTo(leftSide[0].x, leftSide[0].y);
+                    for (let i = 1; i < leftSide.length; i++) {
+                        context.lineTo(leftSide[i].x, leftSide[i].y);
+                    }
+                    for (let i = rightSide.length - 1; i >= 0; i--) {
+                        context.lineTo(rightSide[i].x, rightSide[i].y);
+                    }
+                    context.closePath();
+
+                    // Gradiente caldo scuro da una parete all'altra del solco (luce dall'alto a sinistra)
+                    const halfSpan = Math.max(width * 0.65, 6);
+                    const grad = context.createLinearGradient(
+                        mid.x - nx * halfSpan,
+                        mid.y - ny * halfSpan,
+                        mid.x + nx * halfSpan,
+                        mid.y + ny * halfSpan
+                    );
+                    grad.addColorStop(0.0, palette.incisionDeep);
+                    grad.addColorStop(0.45, palette.incisionMid);
+                    grad.addColorStop(1.0, palette.incisionFloor);
+                    context.fillStyle = grad;
+                    context.fill();
+
+                    // Profondità radiale più scura verso la parte superiore/interna del taglio
+                    context.clip();
+                    const depthGrad = context.createRadialGradient(
+                        mid.x - width * 0.18,
+                        mid.y - width * 0.25,
+                        width * 0.08,
+                        mid.x,
+                        mid.y,
+                        Math.max(len * 0.62, width * 1.4)
+                    );
+                    depthGrad.addColorStop(0, 'rgba(92, 56, 24, 0.22)');
+                    depthGrad.addColorStop(0.65, 'rgba(92, 56, 24, 0.08)');
+                    depthGrad.addColorStop(1, 'rgba(92, 56, 24, 0.0)');
+                    context.fillStyle = depthGrad;
+                    context.fillRect(
+                        mid.x - len - width * 2,
+                        mid.y - len - width * 2,
+                        (len + width * 2) * 2,
+                        (len + width * 2) * 2
+                    );
+
+                    // Stessa grana aerografata dell'impasto all'interno del taglio
+                    if (doughGrainPattern) {
+                        context.save();
+                        context.translate(this.centroid.x, this.centroid.y);
+                        context.rotate(this.orientation);
+                        context.globalAlpha = 0.42 * alphaScale;
+                        context.fillStyle = doughGrainPattern;
+                        const span = Math.max(this.radius * 3, len * 2.5);
+                        context.fillRect(-span, -span, span * 2, span * 2);
+                        context.restore();
+                    }
+
+                    context.restore();
+                }
+
+                // =====================================================================
+                // RENDERING COMPLETO DELL'IMPASTO (Senza contorno perimetrale)
+                // =====================================================================
+                draw(context) {
+                    const palette = computePalette(state.baseColor);
+                    const thinness = clamp((this.targetArea / this.initialArea - 1) / 2.1, 0, 1);
+
+                    // 1) Ombra calda aerografata e granulosa sul piano
+                    this.drawGrainyDropShadow(context, palette);
+
+                    // 2) Corpo volumetrico morbido dell'impasto (senza stroke)
+                    context.save();
+                    this.traceSmoothPath(context);
+                    context.clip();
+
+                    const cx = this.centroid.x;
+                    const cy = this.centroid.y;
+                    const r = Math.max(this.radius, 40);
+
+                    // Gradiente radiale morbido calibrato sul riferimento (luce in alto, ombra calda in basso)
+                    const lightX = cx - r * (0.10 - thinness * 0.04);
+                    const lightY = cy - r * (0.34 - thinness * 0.14);
+                    const bodyGrad = context.createRadialGradient(
+                        lightX, lightY, r * (0.08 + thinness * 0.12),
+                        cx, cy + r * 0.06, r * (1.28 + thinness * 0.22)
+                    );
+                    bodyGrad.addColorStop(0.0, palette.highlight);
+                    bodyGrad.addColorStop(0.46, palette.midLight);
+                    bodyGrad.addColorStop(0.78, palette.midDark);
+                    bodyGrad.addColorStop(1.0, palette.innerShadow);
+
+                    context.fillStyle = bodyGrad;
+                    context.fillRect(0, 0, state.width, state.height);
+
+                    // Fascia di ombra propria (core shadow) che raggiunge il picco prima del bordo inferiore,
+                    // lasciando spazio alla luce riflessa dal piano crema sottostante
+                    const coreShadowAlpha = 0.24 - thinness * 0.11;
+                    const rimGrad = context.createLinearGradient(cx, cy - r * 0.6, cx, cy + r * 1.05);
+                    rimGrad.addColorStop(0.0, 'rgba(255, 252, 245, 0.14)');
+                    rimGrad.addColorStop(0.50, 'rgba(255, 252, 245, 0.0)');
+                    rimGrad.addColorStop(0.80, `rgba(191, 129, 53, ${coreShadowAlpha.toFixed(3)})`);
+                    rimGrad.addColorStop(0.94, `rgba(191, 129, 53, ${(coreShadowAlpha * 0.45).toFixed(3)})`);
+                    rimGrad.addColorStop(1.0, 'rgba(254, 247, 233, 0.0)');
+                    context.fillStyle = rimGrad;
+                    context.fillRect(0, 0, state.width, state.height);
+
+                    // Luce riflessa dal piano (bounce light): schiarisce dolcemente il bordo inferiore in ombra
+                    // seguendo la silhouette deformata senza usare shadowBlur aggiuntivi (zero impatto GPU)
+                    const bounceStrength = 1 - thinness * 0.45;
+                    if (bounceStrength > 0.05) {
+                        let maxY = -Infinity;
+                        let minY = Infinity;
+                        for (let i = 0; i < this.n; i++) {
+                            const py = this.nodes[i].y;
+                            if (py < minY) minY = py;
+                            if (py > maxY) maxY = py;
+                        }
+                        const spanY = Math.max(maxY - minY, 40);
+                        const bounceGrad = context.createLinearGradient(
+                            cx,
+                            minY + spanY * 0.56,
+                            cx,
+                            maxY + 4
+                        );
+                        bounceGrad.addColorStop(0.0, 'rgba(254, 247, 233, 0.0)');
+                        bounceGrad.addColorStop(0.38, 'rgba(254, 247, 233, 0.22)');
+                        bounceGrad.addColorStop(0.75, 'rgba(254, 247, 233, 0.68)');
+                        bounceGrad.addColorStop(1.0, 'rgba(255, 250, 240, 1.0)');
+
+                        context.save();
+                        this.traceSmoothPath(context);
+                        context.strokeStyle = bounceGrad;
+                        context.lineJoin = 'round';
+                        context.lineCap = 'round';
+
+                        // Passate concentriche interne al clip per una sfumatura soffice e priva di contorno netto
+                        const bouncePasses = [
+                            { width: r * 0.30, alpha: 0.08 },
+                            { width: r * 0.19, alpha: 0.11 },
+                            { width: r * 0.11, alpha: 0.12 },
+                            { width: r * 0.05, alpha: 0.11 }
+                        ];
+                        for (let i = 0; i < bouncePasses.length; i++) {
+                            context.lineWidth = Math.max(bouncePasses[i].width, 2);
+                            context.globalAlpha = bouncePasses[i].alpha * bounceStrength;
+                            context.stroke();
+                        }
+                        context.restore();
+                    }
+
+                    // 3) Grana aerografata ancorata al baricentro e alla rotazione dell'impasto
+                    if (doughGrainPattern) {
+                        context.save();
+                        context.translate(cx, cy);
+                        context.rotate(this.orientation);
+                        context.globalAlpha = 0.88;
+                        context.fillStyle = doughGrainPattern;
+                        const span = Math.max(state.width, state.height) * 1.4;
+                        context.fillRect(-span, -span, span * 2, span * 2);
+                        context.restore();
+                    }
+
+                    // 4) Incisioni salvate (deformate live tramite MVC)
+                    for (let i = 0; i < this.incisions.length; i++) {
+                        const inc = this.incisions[i];
+                        const deformedPts = inc.anchors.map(w => this.evalMVC(w));
+                        this.drawSingleIncision(context, deformedPts, inc.width, palette, 1);
+                    }
+
+                    // 5) Incisioni che si richiudono e svaniscono durante lo Smart Animate Reset
+                    if (this.resetAnim && this.resetAnim.fadingIncisions.length > 0) {
+                        const fadeT = clamp(this.resetAnim.elapsed / (this.resetAnim.duration * 0.58), 0, 1);
+                        const easeOut = 1 - fadeT * fadeT;
+                        if (easeOut > 0.01) {
+                            for (let i = 0; i < this.resetAnim.fadingIncisions.length; i++) {
+                                const inc = this.resetAnim.fadingIncisions[i];
+                                const deformedPts = inc.anchors.map(w => this.evalMVC(w));
+                                this.drawSingleIncision(
+                                    context,
+                                    deformedPts,
+                                    inc.width * (0.2 + 0.8 * easeOut),
+                                    palette,
+                                    easeOut
+                                );
+                            }
+                        }
+                    }
+
+                    // 6) Anteprima live dell'incisione mentre l'utente sta tracciando
+                    if (state.pointer.down && state.tool === 'score' && activeStroke.length >= 2) {
+                        const liveW = INCISION_WIDTHS[state.incisionDepth] || 12.5;
+                        this.drawSingleIncision(context, activeStroke, liveW, palette, 0.85);
+                    }
+
+                    context.restore();
+                }
+            }
+
+            // =========================================================================
+            // 5. CREAZIONE IMPASTO & RESET SMART ANIMATE
+            // =========================================================================
+            function createRoundPiece(cx, cy, radius, count = 48) {
+                const pts = [];
+                for (let i = 0; i < count; i++) {
+                    const a = (i / count) * Math.PI * 2;
+                    pts.push({
+                        x: cx + Math.cos(a) * radius,
+                        y: cy + Math.sin(a) * radius
+                    });
+                }
+                return new DoughPiece(pts);
+            }
+
+            function resetDough() {
+                const baseRadius = clamp(Math.min(state.width, state.height) * 0.24, 108, 182);
+                dough = createRoundPiece(state.width * 0.5, state.height * 0.5, baseRadius, 48);
+                activeStroke = [];
+                syncUndoButton();
+                wakeLoop();
+            }
+
+            // Reset fluido in stile Smart Animate (rispetta prefers-reduced-motion)
+            function triggerAnimatedReset() {
+                const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                if (!dough || reduceMotion) {
+                    resetDough();
+                    return;
+                }
+
+                const baseRadius = clamp(Math.min(state.width, state.height) * 0.24, 108, 182);
+                activeStroke = [];
+                dough.startReset(state.width * 0.5, state.height * 0.5, baseRadius);
+                syncUndoButton();
+                wakeLoop();
+
+                const resetBtn = document.getElementById('action-reset');
+                if (resetBtn) {
+                    resetBtn.classList.remove('reset-spinning');
+                    void resetBtn.offsetWidth;
+                    resetBtn.classList.add('reset-spinning');
+                }
+            }
+
+            // =========================================================================
+            // 6. OVERLAY INTERAZIONE, RENDERING & GESTIONE LOOP (AUTO-SLEEP)
+            // =========================================================================
+            function drawOverlay() {
+                if (!state.pointer.down || !dough) return;
+
+                ctx.save();
+                if (state.tool === 'model') {
+                    const radiusFactor = state.touchType === 'stendi'
+                        ? 0.92
+                        : (state.touchType === 'spingi' ? 0.56 : 0.78);
+                    const guideR = dough.radius * radiusFactor * 0.45;
+
+                    ctx.beginPath();
+                    ctx.arc(state.pointer.x, state.pointer.y, guideR, 0, Math.PI * 2);
+                    ctx.setLineDash([4, 5]);
+                    ctx.strokeStyle = 'rgba(43, 34, 27, 0.16)';
+                    ctx.lineWidth = 1.25;
+                    ctx.stroke();
+                } else if (state.tool === 'score' && activeStroke.length >= 2) {
+                    ctx.beginPath();
+                    ctx.moveTo(activeStroke[0].x, activeStroke[0].y);
+                    for (let i = 1; i < activeStroke.length; i++) {
+                        ctx.lineTo(activeStroke[i].x, activeStroke[i].y);
+                    }
+                    ctx.setLineDash([3, 4]);
+                    ctx.strokeStyle = 'rgba(43, 34, 27, 0.22)';
+                    ctx.lineWidth = 1.1;
+                    ctx.stroke();
+                }
+                ctx.restore();
+            }
+
+            function renderScene(includeOverlay = true) {
+                ctx.save();
+                ctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+
+                // Sfondo crema caldo fisso #fef7e9
+                ctx.fillStyle = BG_CREAM;
+                ctx.fillRect(0, 0, state.width, state.height);
+
+                if (dough) {
+                    dough.draw(ctx);
+                }
+
+                if (includeOverlay) {
+                    drawOverlay();
+                }
+
+                ctx.restore();
+            }
+
+            function pauseLoop() {
+                if (rafId !== null) {
+                    cancelAnimationFrame(rafId);
+                    rafId = null;
+                }
+                if (staticRedrawId !== null) {
+                    cancelAnimationFrame(staticRedrawId);
+                    staticRedrawId = null;
+                }
+                isLoopRunning = false;
+            }
+
+            // Riattiva la simulazione fisica al primo input o variazione di stato
+            function wakeLoop() {
+                idleFrames = 0;
+                if (!isCanvasVisible || document.hidden) return;
+
+                if (staticRedrawId !== null) {
+                    cancelAnimationFrame(staticRedrawId);
+                    staticRedrawId = null;
+                }
+                if (!isLoopRunning) {
+                    isLoopRunning = true;
+                    rafId = requestAnimationFrame(animate);
+                }
+            }
+
+            // Ridisegna un singolo frame senza svegliare la fisica (es. cambio colore, undo, incisione)
+            function requestRender() {
+                if (!isCanvasVisible || document.hidden) return;
+                if (isLoopRunning) return;
+                if (staticRedrawId === null) {
+                    staticRedrawId = requestAnimationFrame(() => {
+                        staticRedrawId = null;
+                        renderScene(true);
+                    });
+                }
+            }
+
+            function animate() {
+                if (!isCanvasVisible || document.hidden) {
+                    rafId = null;
+                    isLoopRunning = false;
+                    return;
+                }
+
+                let maxMotion = 0;
+                if (dough) {
+                    maxMotion = dough.update();
+                }
+
+                state.pointer.px = state.pointer.x;
+                state.pointer.py = state.pointer.y;
+
+                renderScene(true);
+
+                // Auto-sleep: quando l'impasto è immobile (e il ritiro è concluso) ferma il rAF
+                const isSettled = !state.pointer.down &&
+                    (!dough || (!dough.resetAnim && !dough.recoil.active && dough.jiggle.energy <= 0.004 && maxMotion < 0.015));
+
+                if (isSettled) {
+                    idleFrames++;
+                    if (idleFrames >= 12) {
+                        rafId = null;
+                        isLoopRunning = false;
+                        return;
+                    }
+                } else {
+                    idleFrames = 0;
+                }
+
+                rafId = requestAnimationFrame(animate);
+            }
+
+            // =========================================================================
+            // 7. EVENTI POINTER (MOUSE & TOUCH) & SCROLL
+            // =========================================================================
+            canvas.addEventListener('pointerdown', (e) => {
+                // Su telefono e tablet richiude il pannello opzioni appena tocchi l'impasto per liberare la vista
+                if (window.innerWidth <= 1024 && isPanelOpen) {
+                    isPanelOpen = false;
+                    syncPanelVisibility();
+                }
+
+                // Permette di interrompere subito il reset o il ritiro se l'utente riafferra l'impasto
+                if (dough && dough.resetAnim) {
+                    dough.cancelReset();
+                }
+
+                canvas.setPointerCapture(e.pointerId);
+                state.pointer.down = true;
+                state.pointer.x = e.clientX;
+                state.pointer.y = e.clientY;
+                state.pointer.px = e.clientX;
+                state.pointer.py = e.clientY;
+
+                if (state.tool === 'model') {
+                    if (dough) dough.interruptRecoil();
+                    canvas.classList.add('cursor-grabbing');
+                    wakeLoop();
+                } else if (state.tool === 'score') {
+                    activeStroke = [{ x: e.clientX, y: e.clientY }];
+                    requestRender();
+                }
+            });
+
+            canvas.addEventListener('pointermove', (e) => {
+                state.pointer.x = e.clientX;
+                state.pointer.y = e.clientY;
+
+                if (!state.pointer.down) return;
+
+                if (state.tool === 'model') {
+                    wakeLoop();
+                } else if (state.tool === 'score') {
+                    const last = activeStroke[activeStroke.length - 1];
+                    if (!last || dist(last.x, last.y, e.clientX, e.clientY) >= 4) {
+                        activeStroke.push({ x: e.clientX, y: e.clientY });
+                        requestRender();
+                    }
+                }
+            });
+
+            function handlePointerUp() {
+                if (!state.pointer.down) return;
+
+                if (state.tool === 'score' && dough && activeStroke.length >= 2) {
+                    const w = INCISION_WIDTHS[state.incisionDepth] || 12.5;
+                    if (dough.addIncision(activeStroke, w)) {
+                        syncUndoButton();
+                    }
+                } else if (state.tool === 'model' && dough) {
+                    // Avvia il ritiro elastico limitato (max 3 secondi, poi si blocca in forma)
+                    dough.startRecoil();
+                }
+
+                activeStroke = [];
+                state.pointer.down = false;
+                canvas.classList.remove('cursor-grabbing');
+                if (state.tool === 'model') {
+                    wakeLoop();
+                } else {
+                    requestRender();
+                }
+            }
+
+            canvas.addEventListener('pointerup', handlePointerUp);
+            canvas.addEventListener('pointercancel', handlePointerUp);
+
+            // Scroll (rotellina / trackpad) -> anticipazione e tremolio proporzionale all'idratazione
+            window.addEventListener('wheel', (e) => {
+                if (!dough) return;
+                if (e.target && e.target.closest && e.target.closest('#controls-panel')) return;
+                dough.applyScrollImpulse(e.deltaX, e.deltaY);
+                wakeLoop();
+            }, { passive: true });
+
+            // Supporto anche per frecce su/giù o PageUp/PageDown da tastiera
+            window.addEventListener('keydown', (e) => {
+                if (!dough) return;
+                if (e.key === 'ArrowDown' || e.key === 'PageDown') {
+                    dough.applyScrollImpulse(0, 75);
+                    wakeLoop();
+                } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+                    dough.applyScrollImpulse(0, -75);
+                    wakeLoop();
+                }
+            });
+
+            // =========================================================================
+            // 8. CONTROLLI UI, EXPORT PNG & RESIZE
+            // =========================================================================
+            let toastTimeout = null;
+            function showToast(msg) {
+                const toast = document.getElementById('toast');
+                toast.textContent = msg;
+                toast.classList.remove('opacity-0', '-translate-y-2');
+                toast.classList.add('opacity-100', 'translate-y-0');
+                clearTimeout(toastTimeout);
+                toastTimeout = setTimeout(() => {
+                    toast.classList.add('opacity-0', '-translate-y-2');
+                    toast.classList.remove('opacity-100', 'translate-y-0');
+                }, 2200);
+            }
+
+            function syncUndoButton() {
+                const undoBtn = document.getElementById('action-undo');
+                if (undoBtn) {
+                    undoBtn.disabled = !dough || dough.incisions.length === 0;
+                }
+            }
+
+            function getHydrationDescriptor(val) {
+                if (val <= 58) return 'Tenace';
+                if (val <= 72) return 'Equilibrato';
+                if (val <= 84) return 'Estensibile';
+                return 'Alta idratazione';
+            }
+
+            // Strumenti Dock (Modella / Incidi) + menu contestuale
+            const toolModelBtn = document.getElementById('tool-model');
+            const toolScoreBtn = document.getElementById('tool-score');
+            const contextModelEl = document.getElementById('context-model');
+            const contextScoreEl = document.getElementById('context-score');
+            const panelToggleLabel = document.getElementById('panel-toggle-label');
+
+            function setTool(nextTool) {
+                const changed = state.tool !== nextTool;
+                state.tool = nextTool;
+
+                const isModel = nextTool === 'model';
+                toolModelBtn.classList.toggle('active', isModel);
+                toolScoreBtn.classList.toggle('active', !isModel);
+                canvas.classList.toggle('cursor-score', !isModel);
+                if (!isModel) {
+                    canvas.classList.remove('cursor-grabbing');
+                }
+
+                // Aggiorna pannello contestuale ed etichetta del pulsante
+                contextModelEl.classList.toggle('hidden', !isModel);
+                contextScoreEl.classList.toggle('hidden', isModel);
+                panelToggleLabel.textContent = isModel ? 'Opzioni tocco' : 'Opzioni lama';
+
+                // Riavvia la micro-animazione di ingresso quando si cambia strumento
+                if (changed) {
+                    const activeSection = isModel ? contextModelEl : contextScoreEl;
+                    activeSection.classList.remove('context-section');
+                    void activeSection.offsetWidth;
+                    activeSection.classList.add('context-section');
+                }
+            }
+
+            toolModelBtn.addEventListener('click', () => setTool('model'));
+            toolScoreBtn.addEventListener('click', () => setTool('score'));
+
+            // Tipo di tocco (Tira / Stendi / Spingi)
+            const touchBtns = document.querySelectorAll('.touch-btn[data-touch]');
+            const touchLabel = document.getElementById('touch-type-label');
+            const touchNames = { tira: 'Tira', stendi: 'Stendi', spingi: 'Spingi' };
+
+            touchBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    touchBtns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    state.touchType = btn.dataset.touch;
+                    touchLabel.textContent = touchNames[state.touchType];
+                    setTool('model');
+                });
+            });
+
+            // Larghezza incisione (Sottile / Media / Larga)
+            const depthBtns = document.querySelectorAll('.depth-btn[data-depth]');
+            const depthLabel = document.getElementById('incision-depth-label');
+            const depthNames = { sottile: 'Sottile', media: 'Media', larga: 'Larga' };
+
+            depthBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    depthBtns.forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    state.incisionDepth = btn.dataset.depth;
+                    depthLabel.textContent = depthNames[state.incisionDepth];
+                    setTool('score');
+                });
+            });
+
+            // Annulla ultima incisione, Reset & Salva PNG
+            document.getElementById('action-undo').addEventListener('click', () => {
+                if (dough && dough.incisions.length > 0) {
+                    dough.incisions.pop();
+                    syncUndoButton();
+                    requestRender();
+                    showToast('Ultima incisione annullata');
+                }
+            });
+
+            document.getElementById('action-reset').addEventListener('click', () => {
+                triggerAnimatedReset();
+            });
+
+            document.getElementById('action-export').addEventListener('click', () => {
+                try {
+                    renderScene(false);
+                    const link = document.createElement('a');
+                    link.download = `impasto-${state.hydrationPct}pct.png`;
+                    link.href = canvas.toDataURL('image/png');
+                    link.click();
+                    renderScene(true);
+                    showToast('PNG esportato');
+                } catch (err) {
+                    showToast('Impossibile esportare il PNG');
+                }
+            });
+
+            // Slider Idratazione (50% - 95%)
+            const hydrationSlider = document.getElementById('hydration-slider');
+            const hydrationValue = document.getElementById('hydration-value');
+
+            hydrationSlider.addEventListener('input', (e) => {
+                const val = clamp(Number(e.target.value), 50, 95);
+                state.hydrationPct = val;
+                hydrationValue.textContent = `${val}% · ${getHydrationDescriptor(val)}`;
+                wakeLoop();
+            });
+
+            // Toggle pannello controlli (collassato di default su tablet/telefono, aperto su desktop)
+            const panelToggleBtn = document.getElementById('panel-toggle-btn');
+            const controlsPanel = document.getElementById('controls-panel');
+            const compactUiMq = window.matchMedia ? window.matchMedia('(max-width: 1024px)') : null;
+            let isPanelOpen = !(compactUiMq ? compactUiMq.matches : window.innerWidth <= 1024);
+
+            function syncPanelVisibility() {
+                controlsPanel.classList.toggle('hidden', !isPanelOpen);
+                panelToggleBtn.setAttribute('aria-expanded', String(isPanelOpen));
+            }
+            syncPanelVisibility();
+
+            panelToggleBtn.addEventListener('click', () => {
+                isPanelOpen = !isPanelOpen;
+                syncPanelVisibility();
+            });
+
+            if (compactUiMq) {
+                const onUiBreakpointChange = (e) => {
+                    isPanelOpen = !e.matches;
+                    syncPanelVisibility();
+                };
+                if (typeof compactUiMq.addEventListener === 'function') {
+                    compactUiMq.addEventListener('change', onUiBreakpointChange);
+                } else if (typeof compactUiMq.addListener === 'function') {
+                    compactUiMq.addListener(onUiBreakpointChange);
+                }
+            }
+
+            // Gestione Resize viewport
+            function handleResize() {
+                state.width = window.innerWidth;
+                state.height = window.innerHeight;
+                state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+                const w = Math.floor(state.width * state.dpr);
+                const h = Math.floor(state.height * state.dpr);
+
+                canvas.width = w;
+                canvas.height = h;
+                canvas.style.width = `${state.width}px`;
+                canvas.style.height = `${state.height}px`;
+
+                if (dough) {
+                    dough.shadowCache.dirty = true;
+                    wakeLoop();
+                }
+            }
+
+            window.addEventListener('resize', handleResize);
+
+            // Pausa automatica quando la scheda del browser è in background
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) {
+                    pauseLoop();
+                } else if (isCanvasVisible) {
+                    const now = performance.now();
+                    if (dough && dough.resetAnim) {
+                        dough.resetAnim.lastTime = now;
+                    }
+                    if (dough && dough.recoil && dough.recoil.active) {
+                        dough.recoil.lastTime = now;
+                    }
+                    requestRender();
+                    wakeLoop();
+                }
+            });
+
+            // =========================================================================
+            // 9. AVVIO SIMULAZIONE & INTERSECTION OBSERVER
+            // =========================================================================
+            window.onload = function () {
+                handleResize();
+                buildGrainTextures();
+                resetDough();
+
+                // Mette in pausa il canvas quando esce dalla viewport (ideale per l'embed nel portfolio)
+                if ('IntersectionObserver' in window) {
+                    const observer = new IntersectionObserver((entries) => {
+                        const entry = entries[0];
+                        isCanvasVisible = entry ? entry.isIntersecting : true;
+                        if (isCanvasVisible && !document.hidden) {
+                            requestRender();
+                        } else {
+                            pauseLoop();
+                        }
+                    }, { threshold: 0.01 });
+                    observer.observe(canvas);
+                }
+
+                wakeLoop();
+            };
+        })();
+    </script>
+</body>
+</html>
